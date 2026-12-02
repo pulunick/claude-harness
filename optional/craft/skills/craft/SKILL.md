@@ -22,7 +22,7 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
 
 그림 자체(일러스트·캐릭터·사진) 생성은 크래프트가 아니라 이미지 생성 도구 몫 — 전역 스킬 `codex-image`(Codex image_gen + 크로마키 후처리)가 있으면 그것. 크래프트는 벡터·편집·모션·레이아웃.
 
-확인한 버전(2026-11-12): Vector 0.24.0 · Photo 0.23.0 · Effect 0.24.1 · Design 0.20.1 · Film 0.20.1 · Sound 0.20.0 (GUI·CLI 동일). 같은 제작사의 FigCraft 0.18.0 · PdfCraft 0.21.0도 CLI·MCP가 있다(아래 "추가 앱" 절, 설치는 `--with=`로 선택). 릴리스가 며칠 간격으로 나온다 — 앱을 업데이트하면 CLI도 `install-craft --force`로 맞춘다(런처는 GUI만 올림).
+확인한 버전(2026-12-02): Vector 0.25.1 · Photo 0.23.1 · Effect 0.26.0 · Design 0.22.0 · Film 0.21.0 · Sound 0.21.0 (GUI·CLI 동일, 세로 1080×1920 한글 영상·로고 흐름을 headless로 재실측). 같은 제작사의 FigCraft 0.19.0 · PdfCraft 0.23.1도 CLI·MCP가 있다(아래 "추가 앱" 절, 설치는 `--with=`로 선택). 릴리스가 며칠 간격으로 나온다 — 앱을 업데이트하면 CLI도 `install-craft --force`로 맞춘다(런처는 GUI만 올림).
 
 ## 설치 위치 (OS별)
 
@@ -38,7 +38,7 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
 
 ## 연결 방식
 
-- **headless** (기본 추천): `<cli> mcp --automation-read-root <폴더> --automation-write-root <폴더>` — 창 없이 엔진만, 파일 접근을 그 폴더로 제한. 루트는 여러 번 줄 수 있고, 빠진 쪽은 접근 0. **FilmCraft는 0.20.1에도 루트 옵션이 없다**(`filmcraft-cli mcp [--project <p.fcproj>]`, 제한 없음. 같은 프로젝트를 앱과 동시에 열면 나중에 저장한 쪽이 덮어쓴다)
+- **headless** (기본 추천): `<cli> mcp --automation-read-root <폴더> --automation-write-root <폴더>` — 창 없이 엔진만, 파일 접근을 그 폴더로 제한. 루트는 여러 번 줄 수 있고, 빠진 쪽은 접근 0. **FilmCraft는 0.21.0에도 루트 옵션이 없다**(`filmcraft-cli mcp [--project <p.fcproj>]`, 제한 없음. 같은 프로젝트를 앱과 동시에 열면 나중에 저장한 쪽이 덮어쓴다)
 - **bridge(앱 연결)**: 앱을 `--control <port>`로 띄우고(맥 `open -a <App> --args --control <port>`, 윈도우 `& "<app>.exe" --control <port>`) MCP를 그 포트에 붙임 → `ui_*`·스크린샷 도구 사용 가능, 사용자가 화면으로 같이 봄. **앱마다 플래그 이름이 다르다**(2026-11-02 `mcp --help` 기준):
 
   | 앱 | bridge 플래그 | 비고 |
@@ -65,12 +65,12 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
 ## 공통 함정
 
 1. **export/save 대상 폴더를 자동 생성하지 않는다** → 새 하위 폴더는 먼저 만든다(맥 `mkdir -p`, 윈도우 `New-Item -ItemType Directory -Force`)
-2. **DesignCraft 기본 폰트(Source Serif 4)는 한글이 □**(0.20.1에서도 그대로, 2026-11-12 재확인 — 아래 우회도 0.20.1에서 동작) → **문서를 만들자마자 기본 문단 스타일을 바꾼다**: `execute style.paragraph.edit {name:"[Basic Paragraph]", chars:{fontFamily:"Apple SD Gothic Neo" | "Malgun Gothic", size:…}}` → 이후 만드는 텍스트 프레임이 전부 한글 정상. 스타일 이름은 대괄호 포함(`"Basic Paragraph"`는 "no style"). `font.replace {family:"Source Serif 4", toFamily:…}`는 **이미 있는 텍스트만** 바꾸고 뒤에 만든 프레임은 다시 □. `type.char {attrs:{…}}`는 선택된 텍스트에만 적용되고 크기도 `attrs` 안(`{size:24}`처럼 바깥에 두면 무시). EffectCraft 기본 폰트는 한글 정상. 같은 문서를 두 OS에서 열면 폰트가 서로 없을 수 있으니 PDF/PNG로 내보낸 결과를 공유
+2. **DesignCraft 기본 폰트(Source Serif 4)는 한글이 □**(0.22.0에서도 그대로, 2026-12-02 재확인 — 아래 우회도 0.22.0에서 동작) → **문서를 만들자마자 기본 문단 스타일을 바꾼다**: `execute style.paragraph.edit {name:"[Basic Paragraph]", chars:{fontFamily:"Apple SD Gothic Neo" | "Malgun Gothic", size:…}}` → 이후 만드는 텍스트 프레임이 전부 한글 정상. 스타일 이름은 대괄호 포함(`"Basic Paragraph"`는 "no style"). `font.replace {family:"Source Serif 4", toFamily:…}`는 **이미 있는 텍스트만** 바꾸고 뒤에 만든 프레임은 다시 □. `type.char {attrs:{…}}`는 선택된 텍스트에만 적용되고 크기도 `attrs` 안(`{size:24}`처럼 바깥에 두면 무시). EffectCraft 기본 폰트는 한글 정상. 같은 문서를 두 OS에서 열면 폰트가 서로 없을 수 있으니 PDF/PNG로 내보낸 결과를 공유
 3. 앱 본체에 `--help`를 주면 창이 뜬다(DesignCraft는 파일로 해석) → 도움말은 `*-cli`로(DesignCraft는 `designcraft-cli mcp --help`도 오류 → 오류 메시지의 usage를 본다). `--version` 형식이 앱마다 다르다(`photocraft-cli 0.19.0 (해시, 날짜)`, `soundcraft-cli 0.16.0 (macos aarch64)` — 0.13까진 `SoundCraft CLI x.y.z`) → 버전은 숫자 패턴으로 뽑는다
 4. 앱을 업데이트하면 CLI도 같은 버전으로(맥 `install-craft.sh --force`). CLI는 `~/.local/bin` 하나를 모든 프로젝트가 같이 쓰므로 한 번 교체하면 전부 적용되지만, **이미 열려 있는 세션의 MCP 프로세스는 옛 바이너리로 계속 돈다** → 그 세션에서 `/mcp`로 재연결하거나 새 세션. 릴리스 조회는 GitHub API라 **비인증 시간당 60회 한도에 걸리면 403** → 스크립트는 `gh api`(로그인 시)나 `GITHUB_TOKEN`을 쓴다
 5. 명령 id는 짐작하지 말고 목록 도구로 찾는다 — `command_list`(Vector·Photo·Film·Effect) / `list_commands`(Vector·Effect·Design·Sound, EffectCraft는 `compact:true`). CLI로는 `<cli> commands`(Film은 `commands <필터> --json`, `describe <id>`). 짐작이 틀렸던 예: 삭제는 `object.delete`가 아니라 VectorCraft `layer.delete {ids}` / EffectCraft `edit.clear {layers}`, 정렬은 `object.arrange.bringToFront` / EffectCraft `layer.arrange {layers,to|above}`. **단위도 params 설명에서 확인**(VectorCraft `object.scale`의 `sx`는 %). **VectorCraft 0.23+는 명령이 모르는 키·틀린 타입·id가 아닌 `ids` 항목을 조용히 무시하지 않고 거부한다**(`unknown parameter …`, 2026-11-12 실측) → 예전 스크립트가 오류를 내면 키 이름부터 본다. 0.24+는 `engine.apiReference`가 명령 API 문서를 마크다운으로 돌려준다
 6. 윈도우 명령줄 길이 한도 32,767자 — 큰 파라미터(긴 path `d`, 배치 JSON)는 도구 호출에 싣지 말고 파일로 두고 `run --commands <파일.jsonl>`(Vector·Effect) / `run <파일.jsonl>`(Film)
-7. **경로 제한(루트) 아래에선 더 막힌다** — EffectCraft 0.19+: `run_script`/`script.run` 거부, 렌더 출력이 쓰기 루트 밖이면 거부, `output` 없는 `renderQueue.add`는 저장된 프로젝트 필요, 루트 밖 푸티지는 안 보임. PhotoCraft는 쓰기 루트의 이미지가 아닌 파일을 덮어쓰지 않는다. 출력 경로는 루트 안 상대·절대경로로
+7. **경로 제한(루트) 아래에선 더 막힌다** — EffectCraft 0.19+: `run_script`/`script.run` 거부, 렌더 출력이 쓰기 루트 밖이면 거부, `output` 없는 `renderQueue.add`는 저장된 프로젝트 필요, 루트 밖 푸티지는 안 보임. PhotoCraft는 쓰기 루트의 이미지가 아닌 파일을 덮어쓰지 않는다. 출력 경로는 루트 안 상대·절대경로로 — 단 **EffectCraft 0.26 MCP는 상대경로 저장을 거부**한다(`render_frame {path}`·`save_project {path}` → `give an absolute path`, 2026-12-02 실측) → EffectCraft는 절대경로로. 루트 아래 `run_script` 거부는 0.26.0에도 그대로 → 텍스트는 `layer.newText {text,size,fill,position,justify}`·`layer.setText` 엔진 명령으로
 
 ## 앱별 흐름 (검증된 것)
 
@@ -83,7 +83,7 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
   - `export {artboard}`의 artboard 인덱스는 **0-based**. 아트보드별 SVG는 좌표가 그 아트보드 원점 기준으로 재배치돼 나온다 → 라이트/다크 아트보드의 SVG 경로가 같아 색만 치환하면 된다
 - 여러 문서: `document.activate {index}`. 상태 확인 `doc_inspect`/`document.inspect`(오브젝트 bounds·id)
 - 확인 `render_preview {artboard}` → 내보내기 `export {path, artboard|range, scale}`. `range`로 여러 아트보드면 파일명이 `<이름>-Artboard-N.<ext>`로 나뉜다(래스터는 `options:{useArtboards:true}`)
-- **픽셀 크기로 내보내기**(0.19+, 2026-11-02 headless 검증): `document.export {path, artboard, width:512}` → 512×512 (스키마 설명엔 없지만 동작, 모르는 키를 거부하는 0.24.0에서도 통과 — 2026-11-12 재확인)
+- **픽셀 크기로 내보내기**(0.19+, 2026-11-02 headless 검증): `document.export {path, artboard, width:512}` → 512×512 (스키마 설명엔 없지만 동작, 0.25.1에서도 통과 — 2026-12-02 재확인). **`artboard`는 0부터**(첫 아트보드 = 0, `1`이면 `no artboard 1 (0-based)`). MCP `export {format:"png", options:{width}}`도 같은 크기 지정. 0.25+ export 형식에 `hpgl`(플로터·커팅)·`cmx` 추가, `draw_shape` 타원 `anchors`, `transform` 각도는 반시계·`rotation`(draw_shape)은 시계 방향 — 설명에 방향이 적혀 있으니 확인
 - **크기별 일괄 내보내기 `document.exportForScreens`**(검증):
   - Android 런처 아이콘(108dp = 432px 아트보드): `{folder, artboards:[0], folders:"rows", name:"ic_launcher_foreground", formats:[{format:"png", width:108, folder:"mipmap-mdpi", suffix:""}, …162 hdpi, 216 xhdpi, 324 xxhdpi, 432 xxxhdpi]}` → `mipmap-*/ic_launcher_foreground.png`
   - **`preset:"density"`는 아트보드 크기를 mdpi(1x)로 본다** → 432px 아트보드면 xxxhdpi가 1728px로 4배 크게 나온다. 런처 아이콘은 위처럼 width를 직접 주거나 아트보드를 dp 크기(108px)로
@@ -100,6 +100,8 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
 - 속성 경로는 `get_layer {flat:true}`로 확인: `transform/anchor`, `transform/position`, `transform/scale`(vec3 %), `transform/opacity`, 셰이프 경로 `contents/group/contents/path/path`. 열거형 속성은 `get_property`/`get_layer`가 선택지를 같이 알려 준다(0.19+)
 - 셰이프 경로 키프레임 값: `{closed, in_tangents, out_tangents, vertices}` (vertices는 **레이어 좌표** = comp 좌표 − 레이어 position). 꼭짓점 수가 같으면 모양 변형(morph)
 - `add_keyframe {layer,path,keys:[{time,value}],interpolation:"easyEase"}`, 확인 `render_frame {time}`
+- **움직임 확인은 컨택트 시트 한 장으로**(0.26+, 2026-12-02 실측): `render_frame {times:[0,0.5,1,2], path:<절대경로>, inline:false}` → 시각 라벨이 찍힌 타일 PNG 하나(칸당 긴 변 `max_side` 기본 320, `columns`·`labels`). 프레임을 하나씩 뽑거나 ffmpeg로 붙일 필요 없음
+- 렌더 코덱(CLI `render --format`): h264·hevc·av1·prores·webm 등 — 0.25.1에 인코더가 craft-libs로 옮겨졌지만 hevc도 계속 된다(세로 3초 h264 0.3초·hevc 5초, 2026-12-02)
 - 렌더: `renderQueue.add {comp, format:"h264", output}` → `renderQueue.render {wait:true}`. 같은 출력으로 다시 렌더할 땐 `renderQueue.remove {index}` 먼저. 프로젝트 저장 `save_project {path:".ecproj"}`. 루트 제한 시 함정 7
 - comp 전체 크기 바꾸기는 `comp.scale {comp, factor | width | height}`(레이어 위치·키·카메라까지 한 배율, 0.19+). **비율은 유지** — 정사각 → 세로 같은 비율 변경은 안 된다(2026-11-02 검증)
 - **내장 애니메이션 프리셋 68종**(`anim.builtinPresets` 목록 → `anim.applyBuiltinPreset {preset, layers:[id]}`, 2026-11-02 headless 검증): Transitions 23(`fadeIn`·`lensPopIn`·`wipeInFromLeft`·`cardFlipIn`…) · Behaviors 22(`pulse`·`breathe`·`floatUpDown`·`spinSlow`·`wiggleSoft`·`heartbeat`…) · Backgrounds 23(`softGradientDrift`·`auroraVeil`·`bokehDrift`…). 스플래시·온보딩 모션 시안에 적합
@@ -128,7 +130,7 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
 ### FilmCraft
 - 시간 단위는 ticks (1초 = 254016000000). 명령은 `seconds`·`frame`·`timecode`로도 받는다
 - 편집 루프: `sequence_inspect`로 id 확인 → `command_run` → `render_frame`(bridge면 `ui_screenshot`)으로 확인 → 틀리면 `edit.undo`
-- 원본 확인은 `project_inspect`(빈·아이템 id·길이). 앱을 처음 띄우면 데모 프로젝트("FilmCraft Demo")가 열려 있으니 새 프로젝트로 시작
+- 원본 확인은 `project_inspect`(빈·아이템 id·길이). **headless에서 `file.newSequenceFromClip`은 `items:[id]`를 줘야 한다**(안 주면 "select a clip in the Project panel") — 원본 크기·fps 그대로 시퀀스가 생겨 세로 1080×1920 폰 영상에 편하다. 새 프로젝트 파일은 `file.saveAs {path}`(CLI `--project`는 이미 있는 파일만 연다). 앱을 처음 띄우면 데모 프로젝트("FilmCraft Demo")가 열려 있으니 새 프로젝트로 시작
 - **bridge 모드의 `render_frame`은 창 스크린샷**이라 `seconds` 인자가 안 먹고 창이 가려지면 "no frame was presented" → `playhead.set {seconds}` 후 호출하거나, 시간 지정은 `file.exportFrame {path, time}`, 구간 확인은 `file.exportMedia {range:"custom", startSeconds, endSeconds, scale:0.5, wait:true}`(43초 반해상도 ≈ 8초)로 뽑아 ffmpeg 컨택트 시트
 - **키프레임 대량 주입은 CLI**: `{"id","params"}` 한 줄씩 jsonl → `filmcraft-cli --bridge 127.0.0.1:<port> --keep-going run kf.jsonl` (MCP `command_batch`는 `steps`, 큰 JSON을 도구 호출에 싣기 부담). `--keep-going`은 실패한 줄을 건너뛰고 끝까지 돌지만 **한 줄이라도 실패하면 종료 코드 1** → 스크립트에서 성공 판정은 출력의 실패 줄로. `effects.setParam {clip, effect:"motion", param:"position", value:[x,y], time:<시퀀스 ticks>, keyframe:true}`
 - **키프레임 전부 지우기는 `effects.toggleAnimation`** — `effects.resetParam`은 키프레임을 안 지우고 값만 되돌린다
@@ -153,6 +155,7 @@ ArtCraft(storytold) 앱 6종. 각 앱의 **CLI `mcp` 서브커맨드가 stdio MC
 - 한글은 시스템 폰트로 정상 렌더(`text.missingFonts` → `{families:[]}`), `--no-system-fonts`를 주면 내장 폰트만
 - 확인 `figcraft-cli render a.figcraft -o a.png --scale 2`, 내보내기 `file.export {ids, format:"png|svg|pdf|xml(Android Vector Drawable)", size:"2x"|"512w", path}`
 - **코드**: `inspect.code {id, language:"compose"|"swiftui"|"react"|"tailwind"|"flutter"|…}` → `{code}`. Compose 결과는 `Column`/`Row`/`Text`에 크기·색을 그대로 박은 직역(`Modifier.size(390.dp, 520.dp)`, `Color(0xFF…)`)이라 **뼈대로 쓰고 테마·`fillMaxWidth`는 손으로 바꾼다**(`sizingH:"fill"`이 Compose엔 반영 안 됨, tailwind엔 `self-stretch`로 반영)
+- **0.19 MCP 새 도구**(2026-12-02 목록 확인, 실사용 전): `design_context`(선택 영역을 설계자가 준 값/레이아웃이 계산한 값/CSS로 못 쓰는 값으로 나눈 트리 + 변수·스타일·컴포넌트·폰트·에셋 — 화면을 코드로 옮길 때 이것부터) · `component_mappings`/`sync_mappings`(디자인 컴포넌트 ↔ 코드 컴포넌트 연결, 저장소의 `figcraft.connect.json`) · `export_assets {dir}`(이미지·벡터를 내용 해시 이름으로, 원본 바이트) · `compare_design`(구현한 화면 캡처를 프레임과 비교해 다른 레이어를 큰 순서로). 명령으로는 `design.audit`/`design.fix`(간격·모서리·글꼴·색·대비 점검)와 반복 UI는 `component.create` → `instance.create`, 상태는 `component.combineVariants`
 - 명령 목록 `figcraft-cli commands --filter <글자>`. MCP는 `figcraft-cli mcp`(headless) / `mcp --attach <port>`(실행 중인 앱). 앱의 "온라인 공유"는 공개 서버에 암호화 없이 올라간다 — 쓰지 않는다
 
 ### PdfCraft (PDF 읽기·주석·페이지 정리)
