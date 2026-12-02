@@ -7,4 +7,4 @@
 - 이미지 생성: 후보 `edit/<종류>/candidates/`(커밋 제외) → 확정 `media/내보내기/이미지/`, 프롬프트 기록 `edit/<종류>/prompts.md`. 생성 영상·유료 생성은 사용자 승인 뒤에만.
 - 발행은 수동(복붙 체크리스트) — 게시하면 post.md "게시 결과"에 시각·링크, 1주 뒤 반응 메모.
 - 크래프트 앱 MCP는 `.mcp.json`(기본 headless, 파일 접근은 이 폴더로 제한). 라이브 앱이 필요하면 `--bridge <포트>`를 `.mcp.json`에 적고 `tools/craft.sh film|effect|vector`로 연다(포트는 다른 프로젝트와 겹치지 않게).
-- 공통 절차는 전역 스킬: `craft`(크래프트 앱) · `codex-image`(그림 생성) · `video-edit`(영상 편집) · `hyperframes`(HTML → 영상, 자막·타이틀).
+- 공통 절차는 전역 스킬: `craft`(크래프트 앱) · `codex-image`(그림 생성) · `hyperframes`(HTML → 영상, 자막·타이틀).

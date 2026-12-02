@@ -23,7 +23,7 @@ cd ~/work/my-app && claude        # 세션에서 BRAIN/STATE 를 채워 가며 �
 - 하네스를 고쳐 쓰고 싶으면 **포크**해서 받는다. 프로젝트의 `.claude/harness.json`에 내 클론의 origin이 적히고, 내 포크에서 고친 것만 `sync.py --all`로 내 프로젝트들에 퍼진다.
 - 원본을 따라가려면 하네스 홈에서 `git pull` → `python3 setup/sync.py --all`. 프로젝트에서 직접 고친 공용 파일은 덮어쓰지 않고 충돌로 알려 준다.
 - `--with craft|film|post`는 **작성자 환경용 선택 모듈**이다(ArtCraft 앱 6종, `film/` 상위 폴더 관례). 해당 도구가 없으면 켜지 않는다 — 기본 `solo`·`team`만으로 완결된다. `--with phone`은 Android 실기기 QA(phone-harness + adb) 헬퍼·규칙이다.
-- CLAUDE.md에 나오는 전역 스킬(`craft`·`codex-image`·`video-edit`)은 작성자 기기의 `~/.claude/skills/`에 있는 것이라 이 저장소에 없다. 없으면 그 줄은 무시하거나 지운다.
+- CLAUDE.md에 나오는 전역 스킬(`craft`·`codex-image`)은 작성자 기기의 `~/.claude/skills/`에 있는 것이라 이 저장소에 없다. 없으면 그 줄은 무시하거나 지운다.
 
 ## 두 층 — 공용 파일과 프로젝트 소유 파일
 
