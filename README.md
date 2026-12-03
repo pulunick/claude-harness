@@ -22,7 +22,7 @@ cd ~/work/my-app && claude        # 세션에서 BRAIN/STATE 를 채워 가며 �
 
 - 하네스를 고쳐 쓰고 싶으면 **포크**해서 받는다. 프로젝트의 `.claude/harness.json`에 내 클론의 origin이 적히고, 내 포크에서 고친 것만 `sync.py --all`로 내 프로젝트들에 퍼진다.
 - 원본을 따라가려면 하네스 홈에서 `git pull` → `python3 setup/sync.py --all`. 프로젝트에서 직접 고친 공용 파일은 덮어쓰지 않고 충돌로 알려 준다.
-- `--with craft|film|post`는 **작성자 환경용 선택 모듈**이다(ArtCraft 앱 6종, `film/` 상위 폴더 관례). 해당 도구가 없으면 켜지 않는다 — 기본 `solo`·`team`만으로 완결된다. `--with phone`은 Android 실기기 QA(phone-harness + adb) 헬퍼·규칙이다.
+- `--with craft|film|post`는 **작성자 환경용 선택 모듈**이다(ArtCraft 앱 6종, `film/` 상위 폴더 관례). 해당 도구가 없으면 켜지 않는다 — 기본 `solo`·`team`만으로 완결된다. `--with phone`은 Android 실기기 QA(phone-harness + adb) 헬퍼·규칙이다. `--with style`은 화면·문구 규칙 세 장(재료 먼저 → 렌더 → 기계 검사 → 사람 판정)을 `docs/style/`에 심는다.
 - CLAUDE.md에 나오는 전역 스킬(`craft`·`codex-image`)은 작성자 기기의 `~/.claude/skills/`에 있는 것이라 이 저장소에 없다. 없으면 그 줄은 무시하거나 지운다.
 
 ## 두 층 — 공용 파일과 프로젝트 소유 파일
@@ -85,7 +85,7 @@ claude      # → /start
 | `.claude/settings.json` | 훅(SessionStart·Stop·PreToolUse) + 읽기 전용 명령 허용 목록. 기기별 `settings.local.json`은 커밋 안 함 |
 | `.claude/memory/` | 공유 메모리. 규약은 안의 README. `feedback_*` 3건은 협업 스타일 기본값 — 안 맞으면 지운다 |
 | `.githooks/` | `prepare-commit-msg`(트레일러) · `pre-commit`(금지 파일·비밀값·절대경로) |
-| `tools/harness/` | `session_start.py`(상황판) · `pending.py`(미커밋 알림) · `pre_gate.py`(파괴적 명령 차단) · `doctor.py`(점검) |
+| `tools/harness/` | `session_start.py`(상황판) · `pending.py`(미커밋 알림) · `pre_gate.py`(파괴적 명령 차단) · `doctor.py`(점검) · `shot.py`(화면 캡처: 원하는 폭·라이트/다크·가로 넘침 확인) |
 | `setup/` | `init.py`(team 초기화) · `sync.py`(solo 초기화·공용 파일 전파·뒤처짐 점검) · `modules.py`(공용/소유 표, 모듈 켜기) · `common/link_memory.py`(신원·메모리 링크·훅 경로) · `common/statusline.py` · `README.md`(기기별 설치) · `windows/bootstrap-prompt.md` |
 | `profiles/solo/` | solo 프로필의 소유 파일 뼈대 (CLAUDE.md·BRAIN·STATE·settings·doc-keeper) |
 | `.github/` | 이슈·PR 템플릿 (`/issue`와 같은 틀) |
@@ -93,6 +93,7 @@ claude      # → /start
 | `optional/film/` | **선택 모듈(작성자 환경)** — 영상 프로젝트 뼈대(`film/` 아래): `/update`·`tools/craft.sh`·폴더·영상용 BRAIN/STATE·`.mcp.json` 본. 옛 `film/_template` 흡수 |
 | `optional/post/` | **선택 모듈(작성자 환경)** — SNS 게시물 채널 뼈대(글 + 15~30초 세로 영상, 어디에 두든 혼자 섬): `docs/01_게시물/<날짜_슬러그>/post.md` 틀·세로·자막 기본·`tools/craft.sh`. film과 택1 |
 | `optional/phone/` | **선택 모듈** — Android 실기기 QA(phone-harness 0.3.3 + adb): `tools/phone/` 헬퍼(preflight·see·tap·shot·type_ko, 누르지 않는 목록 거부)·`docs/phone-qa.md`·CLAUDE '실기기 QA' 절. 기기·앱은 `phone.json`, 앱 고유 명령은 `app.py`(프로젝트 소유). usroom에서 옮김(2026-11-11) |
+| `optional/style/` | **선택 모듈** — 화면과 글에서 AI 티를 줄이는 규칙 세 장(`docs/style/` 디자인 규칙·한국어 문구 규칙·검증 체크리스트, 프로젝트 소유 사본)과 CLAUDE '화면·문구 규칙' 절. 근거와 한계는 `optional/style/README.md` |
 
 ## 전제
 

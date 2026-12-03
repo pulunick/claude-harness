@@ -68,6 +68,8 @@ def ensure_gate_hook(root):
     return True
 
 
+STYLE_DOCS = ("디자인_규칙.md", "한국어_문구_규칙.md", "검증_체크리스트.md")
+
 OWNED = ["CLAUDE.md", ".claude/BRAIN.md", ".claude/STATE.md", ".claude/settings.json", ".mcp.json"]
 
 
@@ -80,7 +82,9 @@ MODULES = {
     "core": {
         # doc-keeper 에이전트는 프로젝트 문서 목록을 품으므로 소유 파일(프로필 뼈대에서 한 번 생성)
         # pre_gate 는 solo 에도 — 두 세션 체제에서 한 세션의 commit -a·reset --hard 가 다른 세션 작업을 쓸어 간다 (2026-11-03)
-        "files": _same(".claude/commands/checkpoint.md", ".claude/commands/role.md", "tools/harness/pre_gate.py"),
+        # shot.py(화면 캡처)도 모든 프로필에 — 시안·문서 화면을 찍는 일은 프로젝트 종류를 가리지 않는다 (2026-12-03)
+        "files": _same(".claude/commands/checkpoint.md", ".claude/commands/role.md", "tools/harness/pre_gate.py",
+                       "tools/harness/shot.py"),
         "snippets": ["profiles/solo/.claude/agents/doc-keeper.md", "profiles/solo/CLAUDE.md"],
     },
     "team": {
@@ -131,6 +135,11 @@ MODULES = {
         ],
         "snippets": ["optional/phone/CLAUDE.snippet.md", "optional/phone/phone.json.example",
                      "optional/phone/deny.txt.example", "optional/phone/app.py.example"],
+    },
+    # 화면·문구 규칙 세 장(2026-12-03 조사 + lunick·site 시험). 사본은 프로젝트 소유 — 빈칸을 채우고 고쳐 쓴다
+    "style": {
+        "files": [],
+        "snippets": ["optional/style/CLAUDE.snippet.md", *[f"optional/style/docs/{f}" for f in STYLE_DOCS]],
     },
 }
 
@@ -302,6 +311,16 @@ def enable(module, root, profile, modules=()):
         notes.append("설치는 docs/phone-qa.md 1절(👤 사용자가 ! 로 실행). 앱 고유 명령은 optional/phone/app.py.example → tools/phone/app.py")
     elif module == "mockup":
         (root / "docs" / "design").mkdir(parents=True, exist_ok=True)
+    elif module == "style":
+        if _append_snippet(root / "CLAUDE.md", "optional/style/CLAUDE.snippet.md", "## 화면·문구 규칙"):
+            notes.append("CLAUDE.md 에 '화면·문구 규칙' 절")
+        d = root / "docs" / "style"
+        d.mkdir(parents=True, exist_ok=True)
+        for name in STYLE_DOCS:  # 이미 있으면 건드리지 않는다(프로젝트가 고쳐 쓴 사본)
+            if not (d / name).exists():
+                shutil.copyfile(HARNESS / "optional" / "style" / "docs" / name, d / name)
+                notes.append(f"docs/style/{name} — [ ] 빈칸을 BRAIN·승인된 문장으로 채울 것")
+        notes.append("근거와 한계는 하네스의 optional/style/README.md")
     return notes
 
 

@@ -43,7 +43,7 @@
 - **기획을 먼저 확정하고 구현**으로 넘어간다. 아이디어가 툭 던져지면 원칙 검사 + 구체화 초안으로 정리해 주고, 결정엔 시기("MVP 이후" 등)를 붙인다.
 - **비용 민감**: 유료 API·유료 생성은 디자인을 확정한 뒤 한 번에 몰아서. 개발 중 테스트는 가능한 한 로컬/무료 경로로.
 - **사용자는 Claude가 Read로 본 이미지를 못 본다** → 미리보기·후보는 파일을 열어서(맥 `open`, 윈도우 `Start-Process`/`ii`) 사용자 화면에 띄우고, 여러 안은 비교 시트 한 장으로.
-- **모바일 폭 화면 캡처는 iframe으로**: headless Chrome은 `--window-size=390,…`을 줘도 실제 뷰포트가 최소 약 485px이라, 390 폭 이미지는 485 레이아웃의 왼쪽만 잘린 것이다(가로 넘침 버그로 오판 주의, 확인은 `document.documentElement.clientWidth`). 래퍼 HTML에 `<iframe src="URL" style="width:390px;height:2400px;border:0">`를 넣고 래퍼를 넓은 창으로 캡처한다 — 여러 화면을 나란히 넣으면 그대로 비교 시트. JS 끈 화면은 `--blink-settings=scriptEnabled=false`가 안 먹으니 HTML 사본에서 `<script>`를 지우고 로컬 서버로 띄운다.
+- **화면 캡처는 `python3 tools/harness/shot.py <폴더|html> [경로…] --width 390 --width 1440 --mode both --open`**: headless Chrome은 창 폭을 약 500px 아래로 못 줄여서, `--window-size=390,…`으로 찍은 그림은 넓은 레이아웃의 왼쪽만 잘린 것이다(가로 넘침 버그로 오판 주의). 스크립트가 로컬 서버 + iframe 래퍼로 원하는 폭을 만들고, 불러온 뒤에 높이를 재고, 라이트·다크를 강제하고, 가로 넘침(scrollWidth > clientWidth)을 알려 준다. 여러 화면 비교 시트는 래퍼 HTML에 iframe을 나란히 넣어 만든다. JS 끈 화면은 `--blink-settings=scriptEnabled=false`가 안 먹으니 HTML 사본에서 `<script>`를 지우고 그 사본을 찍는다.
 - 디자인 판정은 사용자가 보면서 빠르게 바꾼다 → **가장 최근 메시지를 따르고**, 교체된 후보도 지우지 말고 `img/candidates/`에 보관(로컬, 커밋 제외).
 - 파일 이름 등 세부 지시는 정확히 따른다 (예: STATUS가 아니라 **STATE**).
 
