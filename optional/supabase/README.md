@@ -1,6 +1,7 @@
 # 운영 DB 접근 규칙 (supabase 모듈)
 
 > 하네스 공용 문서(`optional/supabase/README.md` → 프로젝트 `docs/supabase-ops.md`). 고칠 일은 하네스에서 고치고 `sync.py`로 받는다.
+> 켜기: `python3 <하네스>/setup/sync.py init <프로젝트> --with supabase` — 새 프로젝트든 기존 프로젝트든 `init` 경로다(`--profile`을 빼면 기존 프로필 그대로). `sync.py <프로젝트>`(갱신 경로)는 모듈을 켜지 않는다.
 > 출처: usroom 12-08 사용자 결정(BRAIN 8장 '운영 DB 접근', review-2026-12-08 AX절) + 회사 서버 세션(supabase-74)의 운영 경험. 하네스 공용으로 둔 것은 2026-12-08 사용자 결정.
 
 ## 1. 원칙

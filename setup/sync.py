@@ -6,6 +6,7 @@
         공용 파일은 복사하고, .claude/harness.json 을 쓰고, ~/.claude/harness-projects.txt 에 등록한다.
         --bare: 이미 돌아가는 프로젝트에 입힐 때 — CLAUDE.md 절 추가·폴더 생성 같은 enable 은 생략.
         team 프로필은 `gh repo create --template` + setup/init.py 경로를 쓴다(이 명령은 manifest 만 보강).
+        기존 프로젝트에 모듈 더하기도 init 이다: `init <프로젝트> --with supabase` (--profile 생략 = manifest 그대로, 켠 모듈의 enable 만 돈다).
     python3 setup/sync.py <프로젝트> [--dry-run] [--force]       공용 파일 갱신 (3-way: 프로젝트가 손댄 파일은 충돌로 보고만)
     python3 setup/sync.py --all [--dry-run]                      등록된 프로젝트 전부
     python3 setup/sync.py --check <프로젝트>                      SessionStart 훅용 한 줄 — 뒤처졌을 때만 출력, 아니면 침묵
@@ -56,7 +57,7 @@ def _lf(b):
     return b.replace(b"\r\n", b"\n") if b is not None else None
 
 
-def sync_project(root, dry=False, force=False, quiet=False):
+def sync_project(root, dry=False, force=False, quiet=False, fresh=()):
     root = Path(root).resolve()
     m = M.read_manifest(root)
     if not m:
@@ -94,7 +95,7 @@ def sync_project(root, dry=False, force=False, quiet=False):
     # 프로젝트 소유 파일에 합쳐진 조각이 바뀌었으면 손으로 볼 것
     changed_snips = []
     if base_commit and base_commit != cur:
-        for sn in M.snippets_of(mods):
+        for sn in M.snippets_of([x for x in mods if x not in fresh]):  # 방금 켠 모듈의 조각은 막 붙인 판이라 제외
             rc, out = git("diff", "--quiet", base_commit, cur, "--", sn)
             if rc == 1:
                 changed_snips.append(sn)
@@ -154,8 +155,12 @@ def check(root):
 def init(root, profile, with_mods, title, desc, bare=False):
     root = Path(root).resolve()
     root.mkdir(parents=True, exist_ok=True)
-    mods = list(dict.fromkeys(M.PROFILE_DEFAULTS[profile] + with_mods))
     existing = M.read_manifest(root)
+    # 기존 프로젝트에 모듈을 더할 때 --profile 을 빼면 manifest 의 프로필을 쓴다(기본 solo 로 team 을 덮지 않게)
+    profile = profile or (existing or {}).get("profile") or "solo"
+    if existing and existing.get("profile") and existing["profile"] != profile:
+        sys.exit(f"이 프로젝트는 {existing['profile']} 프로필이다 — --profile {profile} 로 바꾸지 않는다(--profile 을 빼면 그대로)")
+    mods = list(dict.fromkeys(M.PROFILE_DEFAULTS[profile] + with_mods))
     had = set(existing["modules"]) if existing else set()
     if existing:
         mods = list(dict.fromkeys(existing["modules"] + mods))
@@ -184,13 +189,13 @@ def init(root, profile, with_mods, title, desc, bare=False):
     for n in notes:
         print("  · " + n)
     # 공용 파일: 없는 건 추가, 이미 있는데 다르면 충돌로 보고 (기존 프로젝트를 입힐 때 고친 흔적을 지우지 않게) → 보고 --force
-    return sync_project(root)
+    return sync_project(root, fresh=set(mods) - had)
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("target", nargs="*")
-    ap.add_argument("--profile", choices=["solo", "team"], default="solo")
+    ap.add_argument("--profile", choices=["solo", "team"], default=None, help="init: 새 프로젝트 기본 solo, 기존 프로젝트는 manifest 의 프로필")
     ap.add_argument("--with", dest="with_mods", default="", help="모듈 목록 쉼표 구분: craft,film,post,mockup,phone,style,supabase (film·post 는 택1)")
     ap.add_argument("--title"); ap.add_argument("--desc")
     ap.add_argument("--bare", action="store_true", help="init: 기존 프로젝트에 manifest·점검 훅·공용 파일만 (CLAUDE.md 절·폴더 등 enable 생략)")
@@ -219,6 +224,9 @@ def main():
         if "film" in mods and "post" in mods:
             sys.exit("film 과 post 는 같이 켜지 않는다 — 유튜브 회차형은 film, SNS 게시물형은 post")
         return init(a.target[1], a.profile, mods, a.title, a.desc, bare=a.bare)
+    if a.with_mods or a.profile:
+        sys.exit("--with·--profile 은 init 에서만 쓴다 — 기존 프로젝트에 모듈 추가는 "
+                 f"`python3 setup/sync.py init <프로젝트> --with {a.with_mods or '<모듈>'}` (프로필은 manifest 그대로)")
     targets = M.registered() if a.all else a.target
     if not targets:
         ap.print_help()
