@@ -81,10 +81,11 @@
 
 ```sh
 tools/ops/read.sh "select current_setting('transaction_read_only')"   # on
-tools/ops/read.sh "update public.<아무 표> set id = id where false"      # DB 오류: cannot execute UPDATE in a read-only transaction
+tools/ops/read.sh "update public.<아무 표> set <보통 열> = <보통 열> where false"  # 25006 cannot execute UPDATE in a read-only transaction (바뀌는 행 0)
 tools/ops/read.sh "commit; select 1"                                    # 보내기 전에 거부(종료 코드 3)
 python3 -c "import json;json.load(open('.claude/settings.json'))"       # JSON 통과, 기존 hooks 그대로
 ```
 
+- 위 update 검사의 열은 `title` 같은 보통 열로 고른다. `id`가 GENERATED ALWAYS identity 열이면(Supabase 표에 흔함) 읽기 전용 검사보다 먼저 428C9 오류가 나서 판정에 쓸 수 없다(usroom 12-08 실측).
 - 새 세션에서 `supabase db query --linked "select 1"`은 확인 창이 뜨고 `tools/ops/read.sh "select 1"`은 묻지 않고 실행되는지 사용자가 본다.
 - `settings.local.json`에 ask와 겹치는 allow가 있는지 결과(있음/없음)를 남긴다.
