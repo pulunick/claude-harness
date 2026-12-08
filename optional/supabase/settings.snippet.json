@@ -1,0 +1,15 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(tools/ops/read.sh:*)",
+      "Bash(supabase inspect db:*)",
+      "Bash(supabase db query --local:*)"
+    ],
+    "ask": [
+      "Bash(supabase db query --linked:*)",
+      "Bash(supabase db push:*)",
+      "Bash(supabase functions deploy:*)",
+      "Bash(supabase secrets:*)"
+    ]
+  }
+}

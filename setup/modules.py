@@ -141,6 +141,14 @@ MODULES = {
         "files": [],
         "snippets": ["optional/style/CLAUDE.snippet.md", *[f"optional/style/docs/{f}" for f in STYLE_DOCS]],
     },
+    # 운영 Supabase DB — 조회는 읽기 전용 래퍼, 변경은 ask + 승인 문구(usroom 12-08 결정, 하네스 공용 12-08). 이름 쿼리는 프로젝트 소유
+    "supabase": {
+        "files": [
+            ("optional/supabase/tools/read.sh", "tools/ops/read.sh"),
+            ("optional/supabase/README.md", "docs/supabase-ops.md"),
+        ],
+        "snippets": ["optional/supabase/CLAUDE.snippet.md", "optional/supabase/settings.snippet.json"],
+    },
 }
 
 PROFILE_DEFAULTS = {"solo": ["core"], "team": ["core", "team", "mockup"]}
@@ -223,7 +231,7 @@ def _append_snippet(path, snippet_path, marker):
 
 
 def merge_settings(root, extra):
-    """settings.json 에 hooks·enabledMcpjsonServers·permissions.allow 를 합친다(중복 없이). 나머지 키는 그대로."""
+    """settings.json 에 hooks·enabledMcpjsonServers·permissions(allow·ask·deny) 를 합친다(중복 없이). 나머지 키는 그대로."""
     p = Path(root) / ".claude" / "settings.json"
     cfg = json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
     for ev, entries in extra.get("hooks", {}).items():
@@ -234,11 +242,12 @@ def merge_settings(root, extra):
                 have.append(e)
     if "enabledMcpjsonServers" in extra:
         cfg["enabledMcpjsonServers"] = list(dict.fromkeys(cfg.get("enabledMcpjsonServers", []) + extra["enabledMcpjsonServers"]))
-    if extra.get("permissions", {}).get("allow"):
-        allow = cfg.setdefault("permissions", {}).setdefault("allow", [])
-        for a in extra["permissions"]["allow"]:
-            if a not in allow:
-                allow.append(a)
+    for kind in ("allow", "ask", "deny"):
+        if extra.get("permissions", {}).get(kind):
+            have = cfg.setdefault("permissions", {}).setdefault(kind, [])
+            for a in extra["permissions"][kind]:
+                if a not in have:
+                    have.append(a)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(cfg, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
@@ -309,6 +318,23 @@ def enable(module, root, profile, modules=()):
                 notes.append(f"tools/phone/{name} — 프로젝트 값으로 채울 것")
         _gitignore_add(root, "__pycache__/\n", "__pycache__")
         notes.append("설치는 docs/phone-qa.md 1절(👤 사용자가 ! 로 실행). 앱 고유 명령은 optional/phone/app.py.example → tools/phone/app.py")
+    elif module == "supabase":
+        if _append_snippet(root / "CLAUDE.md", "optional/supabase/CLAUDE.snippet.md", "## 운영 DB"):
+            notes.append("CLAUDE.md 에 '운영 DB' 절")
+        merge_settings(root, json.loads((HARNESS / "optional/supabase/settings.snippet.json").read_text(encoding="utf-8")))
+        notes.append("settings.json permissions — read.sh 등 allow, db query --linked·db push·functions deploy·secrets ask")
+        (root / "tools" / "ops" / "queries").mkdir(parents=True, exist_ok=True)
+        notes.append("자주 쓰는 집계는 tools/ops/queries/<이름>.sql (건수·집계만) → tools/ops/read.sh <이름>")
+        loc = root / ".claude" / "settings.local.json"
+        if loc.exists():
+            try:
+                allow = json.loads(loc.read_text(encoding="utf-8")).get("permissions", {}).get("allow", [])
+            except ValueError:
+                allow = []
+            hit = [a for a in allow if a in ("Bash(*)", "Bash") or a.startswith("Bash(supabase")]
+            if hit:
+                notes.append(f"⚠ settings.local.json allow 가 ask 와 겹칠 수 있음: {', '.join(hit)} — 사용자에게 알릴 것")
+        notes.append("켠 뒤 확인은 docs/supabase-ops.md 7절")
     elif module == "mockup":
         (root / "docs" / "design").mkdir(parents=True, exist_ok=True)
     elif module == "style":
