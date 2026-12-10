@@ -75,12 +75,15 @@ def open_sessions():
             d = json.loads(f.read_text(encoding="utf-8"))
             key = str(Path(d["cwd"]).resolve())
             sid = d.get("sessionId", "")
+            label = f"{d.get('name') or '(이름 없음)'} #{sid[:4]}"
             try:
-                word = (Path.home() / ".claude" / "harness-roles" / sid).read_text(encoding="utf-8").strip()
-                role = {"coding": "[코딩] ", "review": "[검수] ", "normal": "[일반] "}.get(word, "")
+                words = (Path.home() / ".claude" / "harness-roles" / sid).read_text(encoding="utf-8").split()
+                role = {"coding": "코딩", "review": "검수", "normal": "일반"}.get(words[0] if words else "", "")
+                if role:
+                    label = f"[{role}] {words[1] if len(words) > 1 else '#' + sid[:4]}"
             except Exception:
-                role = ""
-            out.setdefault(key, []).append(f"{role}{d.get('name') or '(이름 없음)'} #{sid[:4]}")
+                pass
+            out.setdefault(key, []).append(label)
         except Exception:
             continue
     return out

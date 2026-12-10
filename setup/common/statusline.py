@@ -159,23 +159,25 @@ def main():
     line1 = f"{model_lbl} {DIM}|{R} {BLUE}{folder}{R}"
     if branch:
         line1 += f" {DIM}|{R} {MAG}{branch}{R}"
-    # 세션 이름은 주제가 잡히면 자동으로 바뀌고 여러 창이 같은 이름이 되기도 한다 → 바뀌지 않는 세션 id 앞 4자를 같이 보여 준다
-    sid = clean_text(data.get("session_id") or "")[:4]
-    # 역할: /role 이 ~/.claude/harness-roles/<세션 id> 에 coding|review|normal 한 단어를 적어 둔다(없으면 표시 안 함)
-    role = ""
+    # 세션 표시: /role 이 ~/.claude/harness-roles/<세션 id> 에 "<coding|review|normal> <번호>" 를 적어 둔다.
+    #   있으면 "[검수] 4c067a" — 번호는 ListAgents 가 보여 주는 값이라 세션의 자기소개·문서·알림과 같다(자동 제목은 뺀다).
+    #   없으면 자동 제목 + 세션 id 앞 4자("제목 #61c8") — 제목은 주제에 따라 바뀌고 서로 겹치므로 id 를 같이 둔다.
+    full = clean_text(data.get("session_id") or "")
+    role = ref = ""
     try:
-        full = clean_text(data.get("session_id") or "")
         if full:
-            word = (pathlib.Path.home() / ".claude" / "harness-roles" / full).read_text(encoding="utf-8").strip()
-            role = {"coding": "코딩", "review": "검수", "normal": "일반"}.get(word, "")
+            words = (pathlib.Path.home() / ".claude" / "harness-roles" / full).read_text(encoding="utf-8").split()
+            role = {"coding": "코딩", "review": "검수", "normal": "일반"}.get(words[0] if words else "", "")
+            ref = clean_text(words[1])[:12] if len(words) > 1 else ""
     except Exception:
         pass
     if role:
-        session_name = f"[{role}] {session_name}" if session_name else f"[{role}]"
-    if session_name:
-        line1 += f" {DIM}|{R} {WHITE}{session_name}{R}"
-    if sid:
-        line1 += f" {YELLOW}#{sid}{R}" if session_name else f" {DIM}|{R} {YELLOW}#{sid}{R}"
+        line1 += f" {DIM}|{R} {WHITE}[{role}]{R} {YELLOW}{ref or '#' + full[:4]}{R}"
+    else:
+        if session_name:
+            line1 += f" {DIM}|{R} {WHITE}{session_name}{R}"
+        if full:
+            line1 += f" {YELLOW}#{full[:4]}{R}" if session_name else f" {DIM}|{R} {YELLOW}#{full[:4]}{R}"
 
     parts = [f"{DIM}CW{R} {bar(cw_pct)} {pct_str(cw_pct)}"]
     if five is not None or week is not None:

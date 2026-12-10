@@ -4,7 +4,7 @@ description: 이 세션의 역할을 정한다 — normal(기본, 한 세션이 
 
 이 세션의 역할: $ARGUMENTS
 
-세 가지 중 하나다. 인자가 비어 있으면 `normal`이다. `normal`·`coding`·`review`가 아니면 AskUserQuestion으로 고르게 한 뒤 진행한다. 정해지면 첫 답장 첫 줄에 "이 세션은 **일반 세션**입니다" / "이 세션은 **코딩 세션**입니다" / "이 세션은 **기획·검수 세션**입니다"라고 밝히고(coding·review면 뒤에 자기 세션 이름을 붙인다 — "이 세션은 **기획·검수 세션**(usroom-24)입니다"), 아래 규칙을 세션이 끝날 때까지 지킨다. 역할이 정해지면 바로 아래 명령을 한 번 돌려 상태줄에 역할이 보이게 한다(`<역할>` 자리에 `normal`·`coding`·`review`, 실패해도 넘어간다 — 표시용일 뿐이다): `python3 -c "import os,pathlib;d=pathlib.Path.home()/'.claude'/'harness-roles';d.mkdir(exist_ok=True);(d/os.environ['CLAUDE_CODE_SESSION_ID']).write_text('<역할>')"`
+세 가지 중 하나다. 인자가 비어 있으면 `normal`이다. `normal`·`coding`·`review`가 아니면 AskUserQuestion으로 고르게 한 뒤 진행한다. 정해지면 첫 답장 첫 줄에 "이 세션은 **일반 세션**입니다" / "이 세션은 **코딩 세션**입니다" / "이 세션은 **기획·검수 세션**입니다"라고 밝히고(coding·review면 뒤에 자기 세션 이름을 붙인다 — "이 세션은 **기획·검수 세션**(usroom-24)입니다"), 아래 규칙을 세션이 끝날 때까지 지킨다. 역할이 정해지면 바로 아래 명령을 한 번 돌려 상태줄에 `[검수] 4c067a`처럼 역할과 세션 번호가 보이게 한다 — `<역할>` 자리에 `normal`·`coding`·`review`, `<번호>` 자리에 `ListAgents` 첫 줄("This session is <이름> [번호]")의 대괄호 안 값(대괄호 없이, 번호가 안 보이면 역할만). 자기소개와 문서·알림에 쓰는 번호도 이 값이다. 실패해도 넘어간다(표시용): `python3 -c "import os,pathlib;d=pathlib.Path.home()/'.claude'/'harness-roles';d.mkdir(exist_ok=True);(d/os.environ['CLAUDE_CODE_SESSION_ID']).write_text('<역할> <번호>')"`
 
 ## 모든 역할 (normal·coding·review)
 
