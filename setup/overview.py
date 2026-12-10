@@ -3,7 +3,8 @@
 
     python3 setup/overview.py              전체 (git fetch + 내게 온 이슈 조회, 프로젝트마다 병렬)
     python3 setup/overview.py --fast       fetch·이슈 조회 생략 (오프라인·빠르게)
-    python3 setup/overview.py --json       기계가 읽을 JSON
+    python3 setup/overview.py --json       기계가 읽을 JSON ({projects, sessions})
+    python3 setup/overview.py --sessions   열린 세션만 JSON (가볍다 — 상황판 앱이 몇 초마다 부른다)
     python3 setup/overview.py --all        손댈 것 없는 프로젝트도 자세히
 
 프로젝트 목록은 sync.py 와 같은 등록 파일(~/.claude/harness-projects.txt)에 하네스 저장소 자신을 더한 것.
@@ -66,27 +67,45 @@ def waiting(root):
     return label, items
 
 
+ROLE = {"coding": "코딩", "review": "검수", "normal": "일반"}
+
+
 def open_sessions():
-    """지금 열려 있는 Claude 세션 — {폴더 경로: ["이름 #id앞4자", …]}. ~/.claude/sessions/<pid>.json 의 이름·폴더·id 만 읽는다.
-    상태줄(setup/common/statusline.py)이 같은 #id 를 보여 주므로 창과 맞춰 볼 수 있다."""
-    out = {}
+    """지금 열려 있는 Claude 세션 목록. ~/.claude/sessions/<pid>.json 의 이름·폴더·id·상태만 읽고(대화 내용은 안 읽는다),
+    /role 이 적어 둔 ~/.claude/harness-roles/<세션 id> 의 역할·번호를 붙인다. 프로세스가 죽은 기록은 뺀다.
+    status: busy(작업 중) · waiting(사용자 답·승인 대기, waiting_for 에 이유) · idle(쉬는 중)."""
+    import os
+    out = []
     for f in (Path.home() / ".claude" / "sessions").glob("*.json"):
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
-            key = str(Path(d["cwd"]).resolve())
+            try:
+                os.kill(int(d["pid"]), 0)
+            except PermissionError:
+                pass
+            except Exception:
+                continue
             sid = d.get("sessionId", "")
-            label = f"{d.get('name') or '(이름 없음)'} #{sid[:4]}"
+            role = ref = ""
             try:
                 words = (Path.home() / ".claude" / "harness-roles" / sid).read_text(encoding="utf-8").split()
-                role = {"coding": "코딩", "review": "검수", "normal": "일반"}.get(words[0] if words else "", "")
-                if role:
-                    label = f"[{role}] {words[1] if len(words) > 1 else '#' + sid[:4]}"
+                role = ROLE.get(words[0] if words else "", "")
+                ref = words[1] if role and len(words) > 1 else ""
             except Exception:
                 pass
-            out.setdefault(key, []).append(label)
+            out.append({"id": sid[:4], "ref": ref, "role": role, "title": d.get("name") or "",
+                        "folder": Path(d["cwd"]).name, "path": str(Path(d["cwd"]).resolve()),
+                        "status": d.get("status") or "", "waiting_for": d.get("waitingFor") or "",
+                        "since": d.get("statusUpdatedAt") or 0, "kind": d.get("kind") or ""})
         except Exception:
             continue
+    out.sort(key=lambda s: ({"waiting": 0, "busy": 1}.get(s["status"], 2), -s["since"]))
     return out
+
+
+def label(s):
+    """상태줄과 같은 표기: 역할이 있으면 "[검수] 4c067a", 없으면 "자동 제목 #id"."""
+    return f"[{s['role']}] {s['ref'] or '#' + s['id']}" if s["role"] else f"{s['title'] or '(이름 없음)'} #{s['id']}"
 
 
 def look(root, fast):
@@ -146,19 +165,23 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--fast", action="store_true", help="fetch·이슈 조회 생략")
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--sessions", action="store_true", help="열린 세션만 JSON 으로(git 을 안 본다 — 자주 불러도 가볍다)")
     ap.add_argument("--all", action="store_true", help="손댈 것 없는 프로젝트도 자세히")
     a = ap.parse_args()
 
+    sess = open_sessions()
+    if a.sessions:
+        print(json.dumps({"sessions": sess}, ensure_ascii=False))
+        return 0
     roots = [str(M.HARNESS)] + [p for p in M.registered() if Path(p).resolve() != M.HARNESS.resolve()]
     with ThreadPoolExecutor(max_workers=8) as ex:
         rows = list(ex.map(lambda p: look(p, a.fast), roots))
-    sess = open_sessions()
     for d in rows:
-        d["sessions"] = sess.get(str(Path(d["path"]).resolve()), [])
+        d["sessions"] = [s for s in sess if s["path"] == str(Path(d["path"]).resolve())]
     rows.sort(key=lambda d: (not d["todo"], d.get("last_date", "") and -int(d["last_date"].replace("-", ""))))
 
     if a.json:
-        print(json.dumps(rows, ensure_ascii=False, indent=1))
+        print(json.dumps({"projects": rows, "sessions": sess}, ensure_ascii=False, indent=1))
         return 0
 
     today = datetime.date.today()
@@ -171,7 +194,8 @@ def main():
         print(f"\n■ {d['name']}  — " + (" · ".join(d["todo"]) or "손댈 것 없음"))
         print(f"    마지막 {last}: {d.get('last_subject', '')[:70]}")
         if d.get("sessions"):
-            print("    열린 세션: " + " · ".join(d["sessions"]))
+            mark = {"busy": "▶", "waiting": "⚠"}
+            print("    열린 세션: " + " · ".join((mark.get(s["status"], "") + " " + label(s)).strip() for s in d["sessions"]))
         for w in d.get("waiting", [])[:4]:
             print(f"    ⏸ {w[:100]}")
         if len(d.get("waiting", [])) > 4:
