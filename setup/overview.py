@@ -70,10 +70,42 @@ def waiting(root):
 ROLE = {"coding": "코딩", "review": "검수", "normal": "일반"}
 
 
+def last_question(sid):
+    """쉬는 세션이 질문으로 끝났는지 본다: 대화 기록(~/.claude/projects/*/<세션 id>.jsonl)의 끝 300KB 에서
+    마지막 어시스턴트 글을 찾아, 끝 세 줄 가운데 물음표로 끝나는 줄을 돌려준다(없으면 빈 문자열)."""
+    try:
+        f = next((Path.home() / ".claude" / "projects").glob(f"*/{sid}.jsonl"))
+        with open(f, "rb") as fh:
+            fh.seek(0, 2)
+            fh.seek(max(0, fh.tell() - 300_000))
+            lines = fh.read().decode("utf-8", "ignore").split("\n")
+        for line in reversed(lines):
+            if '"assistant"' not in line:
+                continue
+            try:
+                d = json.loads(line)
+            except Exception:
+                continue
+            if d.get("type") != "assistant" or d.get("isSidechain"):
+                continue
+            c = (d.get("message") or {}).get("content")
+            text = "\n".join(b.get("text", "") for b in c if isinstance(b, dict) and b.get("type") == "text") if isinstance(c, list) else str(c or "")
+            if not text.strip():
+                continue
+            for ln in reversed([x.strip() for x in text.splitlines() if x.strip()][-3:]):
+                if ln.rstrip("*_`) ").endswith(("?", "？")):
+                    return ln.lstrip("#>-* ").replace("**", "")[:120]
+            return ""
+    except Exception:
+        pass
+    return ""
+
+
 def open_sessions():
-    """지금 열려 있는 Claude 세션 목록. ~/.claude/sessions/<pid>.json 의 이름·폴더·id·상태만 읽고(대화 내용은 안 읽는다),
+    """지금 열려 있는 Claude 세션 목록. ~/.claude/sessions/<pid>.json 의 이름·폴더·id·상태를 읽고,
     /role 이 적어 둔 ~/.claude/harness-roles/<세션 id> 의 역할·번호를 붙인다. 프로세스가 죽은 기록은 뺀다.
-    status: busy(작업 중) · waiting(사용자 답·승인 대기, waiting_for 에 이유) · idle(쉬는 중)."""
+    status: busy(작업 중) · waiting(사용자 답·승인 대기, waiting_for 에 이유) · idle(쉬는 중).
+    쉬는 세션이 질문으로 끝났으면 question 에 그 줄을 담는다(대화 기록은 마지막 답만 본다)."""
     import os
     out = []
     for f in (Path.home() / ".claude" / "sessions").glob("*.json"):
@@ -96,10 +128,11 @@ def open_sessions():
             out.append({"id": sid[:4], "ref": ref, "role": role, "title": d.get("name") or "",
                         "folder": Path(d["cwd"]).name, "path": str(Path(d["cwd"]).resolve()),
                         "status": d.get("status") or "", "waiting_for": d.get("waitingFor") or "",
-                        "since": d.get("statusUpdatedAt") or 0, "kind": d.get("kind") or ""})
+                        "since": d.get("statusUpdatedAt") or 0, "kind": d.get("kind") or "",
+                        "question": last_question(sid) if sid and d.get("status") not in ("busy", "waiting") else ""})
         except Exception:
             continue
-    out.sort(key=lambda s: ({"waiting": 0, "busy": 1}.get(s["status"], 2), -s["since"]))
+    out.sort(key=lambda s: ({"waiting": 0, "busy": 2}.get(s["status"], 1 if s["question"] else 3), -s["since"]))
     return out
 
 
