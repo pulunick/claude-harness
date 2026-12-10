@@ -13,6 +13,7 @@ Windows(PowerShell) + Git Bash 양쪽 동작. 의존성: python 3.7+, git(선택
 import sys
 import json
 import os
+import pathlib
 import time
 
 R = "\033[0m"
@@ -158,8 +159,23 @@ def main():
     line1 = f"{model_lbl} {DIM}|{R} {BLUE}{folder}{R}"
     if branch:
         line1 += f" {DIM}|{R} {MAG}{branch}{R}"
+    # 세션 이름은 주제가 잡히면 자동으로 바뀌고 여러 창이 같은 이름이 되기도 한다 → 바뀌지 않는 세션 id 앞 4자를 같이 보여 준다
+    sid = clean_text(data.get("session_id") or "")[:4]
+    # 역할: /role 이 ~/.claude/harness-roles/<세션 id> 에 coding|review|normal 한 단어를 적어 둔다(없으면 표시 안 함)
+    role = ""
+    try:
+        full = clean_text(data.get("session_id") or "")
+        if full:
+            word = (pathlib.Path.home() / ".claude" / "harness-roles" / full).read_text(encoding="utf-8").strip()
+            role = {"coding": "코딩", "review": "검수", "normal": "일반"}.get(word, "")
+    except Exception:
+        pass
+    if role:
+        session_name = f"[{role}] {session_name}" if session_name else f"[{role}]"
     if session_name:
         line1 += f" {DIM}|{R} {WHITE}{session_name}{R}"
+    if sid:
+        line1 += f" {YELLOW}#{sid}{R}" if session_name else f" {DIM}|{R} {YELLOW}#{sid}{R}"
 
     parts = [f"{DIM}CW{R} {bar(cw_pct)} {pct_str(cw_pct)}"]
     if five is not None or week is not None:
