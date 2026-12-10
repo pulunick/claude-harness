@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>세션 상황판</title>
+<meta name="claude:search" content="열려 있는 Claude Code 세션과 프로젝트 상태를 한 화면에 모아 보는 데스크톱 앱. 맥 메뉴 막대의 항목을 누르면 세션 목록이 내려와 어느 세션이 작업 중이고 어느 세션이 사용자 답을 기다리는지 한 줄씩 보여 준다. 세션 줄을 누르면 그 Ghostty 터미널 창으로 넘어간다. 프로젝트마다 커밋·푸시·결정 대기가 얼마나 남았는지도 펼쳐 볼 수 있다. Claude 데스크톱 앱에서 설치해 쓴다. 세션 모니터, 관제 화면.">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access", "menu-bar", "notifications"]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+KR:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* 배치: 메뉴 막대에서 내려오는 좁은 창(약 390px). 위에 큰 숫자 셋 → 상태별 한 줄 목록(답 대기·작업 중·쉬는 중) → 접어 둔 프로젝트 */
+:root{
+  --bg:#f4f5f6; --surface:#ffffff; --ink:#161d22; --muted:#66737b; --faint:#98a3aa; --line:#dde2e5;
+  --accent:#0d6470;
+  --wait:#b8480c; --ask:#8a6a00; --wait-soft:#fce9db; --busy:#177a3f;
+  --body:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme:dark;
+    --bg:#14191c; --surface:#1c2327; --ink:#e7ecee; --muted:#93a0a7; --faint:#66737a; --line:#2b353a;
+    --accent:#66c5d1; --wait:#f5a36c; --ask:#e6c65a; --wait-soft:#3f2715; --busy:#74d197;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#14191c; --surface:#1c2327; --ink:#e7ecee; --muted:#93a0a7; --faint:#66737a; --line:#2b353a;
+  --accent:#66c5d1; --wait:#f5a36c; --ask:#e6c65a; --wait-soft:#3f2715; --busy:#74d197;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--body);font-size:13px;line-height:1.4;word-break:keep-all;-webkit-user-select:none;user-select:none}
+.app{max-width:520px;margin:0 auto;min-height:100%;display:flex;flex-direction:column}
+
+header{position:sticky;top:0;z-index:2;background:var(--bg);padding:10px 14px 12px;display:flex;flex-direction:column;gap:10px;app-region:drag}
+body.inapp header{padding-top:32px}
+header button{app-region:no-drag}
+.bar{display:flex;align-items:center;gap:8px}
+.bar h1{font-size:13px;font-weight:600;margin:0;flex:1 1 auto;color:var(--muted)}
+button{font:inherit;font-size:12px;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:3px 9px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--bg);font-weight:600;padding:5px 14px}
+button[disabled]{opacity:.5;cursor:default}
+button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent)}
+.sample-tag{font-size:11px;color:var(--wait);border:1px dashed var(--wait);border-radius:4px;padding:0 6px}
+
+.nums{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.num{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:8px 12px 9px;display:flex;flex-direction:column}
+.num b{font-family:var(--mono);font-size:26px;font-weight:500;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--faint)}
+.num span{font-size:11.5px;color:var(--muted)}
+.num.wait.on{background:var(--wait-soft);border-color:transparent} .num.wait.on b,.num.wait.on span{color:var(--wait)}
+.num.busy.on b{color:var(--busy)}
+.num.idle.on b{color:var(--ink)}
+
+main{padding:2px 14px 14px;display:flex;flex-direction:column;gap:12px;flex:1 1 auto}
+#groups{display:flex;flex-direction:column;gap:12px}
+.note{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:11px 12px;font-size:12.5px;display:flex;flex-direction:column;gap:9px;align-items:flex-start;line-height:1.55;-webkit-user-select:text;user-select:text}
+.note.err{border-color:var(--wait);color:var(--wait)}
+.note[hidden]{display:none}
+
+.group{display:flex;flex-direction:column;gap:5px}
+.glabel{display:flex;align-items:baseline;gap:6px;font-size:11px;font-weight:600;color:var(--muted);padding:0 2px}
+.glabel i{font-style:normal;font-family:var(--mono);font-weight:400;color:var(--faint)}
+.list{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+button.row{display:grid;grid-template-columns:8px minmax(0,auto) minmax(0,1fr) auto;column-gap:9px;align-items:center;padding:7px 11px;border:0;border-top:1px solid var(--line);border-radius:0;min-height:33px;text-align:left;font-size:13px;background:transparent;width:100%}
+button.row:first-child{border-top:0}
+button.row:hover{background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--faint)}
+.proj-name{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:11em}
+.who{display:flex;gap:6px;align-items:baseline;min-width:0;white-space:nowrap;overflow:hidden}
+.role{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted);flex:0 0 auto}
+.ref{font-family:var(--mono);font-size:11.5px;color:var(--accent);flex:0 0 auto}
+.ttl{color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.time{font-family:var(--mono);font-size:11.5px;color:var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
+.g-wait .list{border-color:var(--wait)}
+.g-wait button.row{background:var(--wait-soft)}
+.g-wait .dot{background:var(--wait);border-radius:2px}
+.g-wait .time{color:var(--wait);font-family:var(--body);font-weight:600;font-size:12px}
+.g-ask .dot{background:var(--ask);border-radius:2px}
+.g-ask .time{color:var(--ask)}
+.g-ask button.row{grid-template-columns:8px minmax(0,auto) minmax(0,1fr) auto;row-gap:1px}
+.q{grid-column:2 / -1;color:var(--ink);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.g-busy .dot{background:var(--busy)}
+.g-busy .time{color:var(--busy)}
+.g-idle .proj-name{font-weight:500}
+.g-idle .row.old{opacity:.6}
+.empty{padding:10px 12px;color:var(--muted);font-size:12.5px}
+@media (prefers-reduced-motion: no-preference){ .g-busy .dot{animation:pulse 1.6s ease-in-out infinite} }
+@keyframes pulse{50%{opacity:.3}}
+
+details.projects{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+details.projects>summary{cursor:pointer;padding:9px 12px;font-size:12.5px;font-weight:600;list-style:none;display:flex;align-items:center;gap:8px}
+details.projects>summary::-webkit-details-marker{display:none}
+details.projects>summary::before{content:"▸";color:var(--faint);font-size:11px}
+details.projects[open]>summary::before{content:"▾"}
+details.projects>summary .sub{font-weight:400;color:var(--muted)}
+.proj{padding:8px 12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
+.proj .head{display:flex;gap:8px;align-items:baseline;min-width:0}
+.proj .head .ttl{flex:1 1 auto;white-space:nowrap}
+.chips{display:flex;gap:5px;flex-wrap:wrap}
+.chip{font-size:11px;border-radius:999px;padding:0 7px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.chip.hot{background:var(--wait-soft);border-color:transparent;color:var(--wait)}
+.proj details summary{cursor:pointer;font-size:11.5px;color:var(--muted)}
+.proj details ul{margin:5px 0 0;padding-left:16px;font-size:12px;display:flex;flex-direction:column;gap:3px;-webkit-user-select:text;user-select:text;word-break:break-all}
+
+footer{padding:8px 14px 12px;display:flex;align-items:center;gap:8px;color:var(--faint);font-size:11px;border-top:1px solid var(--line)}
+footer .stamp{flex:1 1 auto}
+label.opt{display:flex;gap:5px;align-items:center;color:var(--muted);font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="bar">
+      <h1>세션 상황판</h1>
+      <span class="sample-tag" id="sampleTag" hidden>예시 데이터</span>
+      <button id="pinBtn" type="button" aria-pressed="false" title="켜면 다른 곳을 눌러도 창이 닫히지 않습니다" hidden>고정</button>
+    </div>
+    <div class="nums">
+      <div class="num wait" id="nWait"><b>0</b><span>내 답 대기</span></div>
+      <div class="num busy" id="nBusy"><b>0</b><span>작업 중</span></div>
+      <div class="num idle" id="nIdle"><b>0</b><span>쉬는 중</span></div>
+    </div>
+  </header>
+
+  <main>
+    <div class="note" id="note" hidden></div>
+    <div id="groups"></div>
+    <details class="projects" id="projBox">
+      <summary><span id="projSum">프로젝트</span><span class="sub" id="projSub"></span></summary>
+      <div id="projList"></div>
+    </details>
+  </main>
+
+  <footer>
+    <span class="stamp" id="stamp">불러오는 중</span>
+    <label class="opt" for="notifyToggle"><input type="checkbox" id="notifyToggle" checked> 알림</label>
+    <button id="refreshBtn" type="button" title="git fetch와 내게 온 이슈까지 다시 봅니다">원격 확인</button>
+  </footer>
+</div>
+
+<script type="module">
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+// 상황판 스크립트는 하네스 저장소에 있다. 위치는 이 컴퓨터의 ~/.claude/harness-home 에서 읽는다(이 페이지에는 경로를 적지 않는다).
+const BASE = 'PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"; H="$(cat "$HOME/.claude/harness-home" 2>/dev/null)"; [ -f "$H/setup/overview.py" ] || { echo "NOHARNESS" >&2; exit 3; }; python3 "$H/setup/overview.py"';
+const SESS_MS = 5000, PROJ_MS = 120000, OLD_MS = 3 * 3600 * 1000;
+// 창 모양은 늘 같은 값을 준다(다른 값을 주면 창이 다시 만들어지며 페이지가 새로 열린다)
+const WIN = {titleBarStyle: "hidden", width: 390, height: 640, minWidth: 330, minHeight: 300, maximizable: false, fullscreenable: false};
+
+// 세션 줄을 누르면 그 Ghostty 터미널로 간다: 폴더가 같은 터미널 가운데 제목이 맞는 것을 고른다(없으면 폴더가 같은 첫 터미널).
+const FOCUS = `on run argv
+set d to item 1 of argv
+set ttl to item 2 of argv
+tell application "Ghostty"
+set hit to missing value
+repeat with t in terminals
+if (working directory of t) is d then
+if hit is missing value then set hit to contents of t
+if ttl is not "" and (name of t) contains ttl then
+set hit to contents of t
+exit repeat
+end if
+end if
+end repeat
+if hit is missing value then return "NONE"
+focus hit
+activate
+return "OK"
+end tell
+end run`;
+const shq = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
+
+const SAMPLE = {
+  sessions: [
+    {id:"9682", ref:"4c067a", role:"검수", title:"", folder:"shop-app", status:"waiting", waiting_for:"permission prompt", since:Date.now()-95000},
+    {id:"15a6", ref:"", role:"", title:"세션 역할 설정 규칙", folder:"blog", status:"busy", waiting_for:"", since:Date.now()-30000},
+    {id:"61c8", ref:"b8b26d", role:"일반", title:"", folder:"harness", status:"busy", waiting_for:"", since:Date.now()-400000},
+    {id:"a105", ref:"ac6224", role:"코딩", title:"", folder:"shop-app", status:"idle", waiting_for:"", question:"이대로 커밋하고 끝낼까요?", since:Date.now()-1500000},
+    {id:"a926", ref:"", role:"", title:"썸네일 자동 생성", folder:"video-tool", status:"idle", waiting_for:"", since:Date.now()-2100000},
+    {id:"610b", ref:"", role:"", title:"landing-fc", folder:"landing", status:"idle", waiting_for:"", since:Date.now()-15000000}
+  ],
+  projects: [
+    {name:"shop-app", todo:["커밋 안 된 변경 8건","푸시 안 한 커밋 9개","대기 15건"], waiting:["결제 흐름 테스트","알림 기능 기획"], issues:[], last_date:"2026-12-10", last_subject:"주문 집계 쿼리"},
+    {name:"trip-planner", todo:["결정 대기 1건"], waiting:["앱 이름 유지 여부"], issues:[], last_date:"2026-12-09", last_subject:"하네스: 공용 커맨드 동기화"},
+    {name:"gift-app", todo:[], waiting:[], issues:[], last_date:"2026-12-09", last_subject:"하네스: 공용 커맨드 동기화"}
+  ]
+};
+
+let sessions = [], projects = [], prev = new Map(), desktop = null, live = false, projStamp = "", pinned = false, shownAt = 0, flash = 0;
+
+function ago(ms){
+  if (!ms) return "";
+  const s = Math.max(0, Math.round((Date.now() - ms) / 1000));
+  if (s < 60) return s + "초";
+  if (s < 3600) return Math.round(s / 60) + "분";
+  if (s < 86400) return Math.round(s / 3600) + "시간";
+  return Math.round(s / 86400) + "일";
+}
+const WAIT_KO = {"permission prompt":"승인 대기"};
+const waitText = (s) => WAIT_KO[s.waiting_for] || s.waiting_for || "답 대기";
+function sessLabel(s){ return s.folder + " " + (s.role ? s.role + " " + (s.ref || "#" + s.id) : "#" + s.id); }
+
+async function goTo(s){
+  if (!live) return;
+  if (s.kind === "bg") return note("터미널 없이 도는 백그라운드 세션이라 넘어갈 창이 없습니다.", true, null, true);
+  try {
+    const r = await desktop.childProcess.exec("osascript - " + shq(s.path || "") + " " + shq(s.title || ""), {input: FOCUS, timeout: 15000});
+    if (r.code !== 0 || /NONE/.test(r.stdout)) desktop.window.show().catch(() => {});
+    if (r.code !== 0) return note("Ghostty 창으로 넘어가지 못했습니다: " + (r.stderr || "").slice(0, 160), true, null, true);
+    if (/NONE/.test(r.stdout)) return note("이 세션의 Ghostty 창을 찾지 못했습니다(다른 터미널 앱이거나 폴더를 옮긴 세션).", true, null, true);
+  } catch (e) { desktop.window.show().catch(() => {}); note("Ghostty 창으로 넘어가지 못했습니다: " + e.message, true, null, true); }
+}
+
+function sessRow(s){
+  const row = el("button", "row" + (s.status !== "waiting" && s.status !== "busy" && Date.now() - s.since > OLD_MS ? " old" : ""));
+  row.type = "button"; row.title = (s.title ? s.title + " — " : "") + "눌러서 이 세션의 터미널로 가기";
+  const who = el("span", "who");
+  if (s.role) who.append(el("span", "role", s.role), el("span", "ref", s.ref || "#" + s.id));
+  else { who.append(el("span", "ref", "#" + s.id)); if (s.title && s.title !== s.folder) who.append(el("span", "ttl", s.title)); }
+  if (s.kind === "bg") who.append(el("span", "role", "백그라운드"));
+  row.append(el("span", "dot"), el("span", "proj-name", s.folder), who, el("span", "time", s.status === "waiting" ? waitText(s) + " " + ago(s.since) : ago(s.since)));
+  if (s.question && s.status !== "waiting" && s.status !== "busy") row.append(el("span", "q", s.question));
+  row.onclick = () => goTo(s);
+  return row;
+}
+function group(cls, label, list){
+  const g = el("div", "group " + cls), h = el("div", "glabel");
+  h.append(el("span", null, label), el("i", null, String(list.length)));
+  const box = el("div", "list"); list.forEach(s => box.append(sessRow(s)));
+  g.append(h, box); return g;
+}
+
+function render(){
+  const waiting = sessions.filter(s => s.status === "waiting");
+  const busy = sessions.filter(s => s.status === "busy");
+  const rest = sessions.filter(s => s.status !== "waiting" && s.status !== "busy");
+  const asked = rest.filter(s => s.question), idle = rest.filter(s => !s.question);
+  const need = projects.filter(p => p.todo && p.todo.length);
+
+  [["nWait", waiting.length + asked.length], ["nBusy", busy.length], ["nIdle", idle.length]].forEach(([id, n]) => {
+    $(id).firstElementChild.textContent = String(n); $(id).classList.toggle("on", n > 0);
+  });
+
+  const groups = $("groups"); groups.replaceChildren();
+  if (waiting.length) groups.append(group("g-wait", "승인을 기다리는 세션", waiting));
+  if (asked.length) groups.append(group("g-ask", "질문하고 기다리는 세션", asked));
+  if (busy.length) groups.append(group("g-busy", "작업 중", busy));
+  if (idle.length) groups.append(group("g-idle", "쉬는 중", idle));
+  if (!sessions.length){ const b = el("div", "list"); b.append(el("div", "empty", "열려 있는 Claude 세션이 없습니다.")); groups.append(b); }
+
+  $("projSum").textContent = "손댈 프로젝트 " + need.length + "곳";
+  $("projSub").textContent = projects.length ? "전체 " + projects.length + "곳" + (projStamp ? " · " + projStamp : "") : (live ? "불러오는 중" : "");
+  const pl = $("projList"); pl.replaceChildren();
+  projects.forEach(p => {
+    const box = el("div", "proj"), head = el("div", "head");
+    head.append(el("span", "proj-name", p.name), el("span", "ttl", (p.last_date || "").slice(5) + " " + (p.last_subject || "")));
+    box.append(head);
+    const chips = el("div", "chips");
+    if (p.todo && p.todo.length) p.todo.forEach(t => chips.append(el("span", "chip" + (/대기|이슈|뒤/.test(t) ? " hot" : ""), t)));
+    else chips.append(el("span", "chip", "손댈 것 없음"));
+    box.append(chips);
+    const items = [...(p.waiting || []), ...(p.issues || []).map(i => "#" + i.number + " " + i.title)];
+    if (items.length){
+      const d = el("details"), ul = el("ul");
+      d.append(el("summary", null, "대기 항목 " + items.length + "건"));
+      items.forEach(t => { t = String(t); ul.append(el("li", null, t.length > 120 ? t.slice(0, 120) + "…" : t)); });
+      d.append(ul); box.append(d);
+    }
+    pl.append(box);
+  });
+
+  $("stamp").textContent = live ? new Date().toLocaleTimeString("ko-KR", {hour:"2-digit", minute:"2-digit", second:"2-digit"}) + " 기준" : "설치한 앱에서 실제 세션이 보입니다";
+  updateChrome(waiting, asked, busy, idle, need.length);
+}
+
+function note(text, isErr, button, brief){
+  const n = $("note"); n.replaceChildren(); n.className = "note" + (isErr ? " err" : ""); n.hidden = !text;
+  clearTimeout(flash); flash = 0;
+  if (!text) return;
+  n.append(el("div", null, text)); if (button) n.append(button);
+  if (brief) flash = setTimeout(() => { flash = 0; note(""); }, 6000);
+}
+
+async function run(args, timeout){
+  const r = await desktop.childProcess.exec(BASE + " " + args, {timeout});
+  if (r.code !== 0) throw new Error(/NOHARNESS/.test(r.stderr) ? "NOHARNESS" : (r.stderr || "종료 코드 " + r.code).slice(0, 200));
+  return JSON.parse(r.stdout);
+}
+
+function notifyChanges(next){
+  for (const s of next){
+    const before = prev.get(s.id);
+    if (!before || before === s.status || !$("notifyToggle").checked) continue;
+    let body = "";
+    if (s.status === "waiting") body = sessLabel(s) + ": " + waitText(s);
+    else if (before === "busy" && s.status === "idle") body = sessLabel(s) + (s.question ? " 질문: " + s.question : ": 작업이 끝났습니다");
+    if (body) desktop.notification?.show({body: body.slice(0, 300)}).catch(() => {});
+  }
+  prev = new Map(next.map(s => [s.id, s.status]));
+}
+
+async function pollSessions(){
+  try { const d = await run("--sessions", 8000); notifyChanges(d.sessions); sessions = d.sessions; if (!flash) note(""); }
+  catch (e) { note(e.message === "NOHARNESS" ? "하네스 저장소를 찾지 못했습니다. 이 컴퓨터의 ~/.claude/harness-home 파일과 setup/overview.py 가 있는지 확인해 주세요." : "세션 목록을 읽지 못했습니다: " + e.message, true); }
+  render();
+}
+async function pollProjects(full){
+  const b = $("refreshBtn"); b.disabled = true; if (full) b.textContent = "확인하는 중";
+  try {
+    const d = await run(full ? "--json" : "--json --fast", full ? 90000 : 30000);
+    projects = d.projects;
+    projStamp = new Date().toLocaleTimeString("ko-KR", {hour:"2-digit", minute:"2-digit"}) + (full ? " 원격 확인" : " 로컬");
+  } catch (e) { if (e.message !== "NOHARNESS") note("프로젝트 상태를 읽지 못했습니다: " + e.message, true, null, true); }
+  b.disabled = false; b.textContent = "원격 확인"; render();
+}
+
+// 메뉴 막대: 그림 + 숫자. 누르면 맥 기본 메뉴로 세션 목록이 내려오고(전체 화면에서도 그 자리에서 열린다), 줄을 누르면 그 터미널로 간다.
+// 기본 메뉴는 색·배치를 못 바꾸므로 묶음 제목 줄과 색 동그라미로 구분한다. 내용이 바뀔 때만(시간은 분 단위) 다시 단다.
+function trayIcon(w, b){
+  const c = document.createElement("canvas"); c.width = c.height = 36; const g = c.getContext("2d");
+  g.fillStyle = "#000";
+  [8, 18, 28].forEach((y, i) => {
+    g.globalAlpha = (i === 0 ? w > 0 : i === 1 ? b > 0 : true) ? 1 : .35;
+    g.beginPath(); if (i === 0) g.rect(3, y - 4, 8, 8); else g.arc(7, y, 4, 0, Math.PI * 2); g.fill();
+    g.beginPath(); g.roundRect(15, y - 2.5, i === 1 ? 18 : 13, 5, 2.5); g.fill();
+  });
+  return c.toDataURL("image/png");
+}
+function mins(ms){ const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분" : m < 1440 ? Math.round(m / 60) + "시간" : Math.round(m / 1440) + "일"; }
+function menuLine(mark, s){
+  const who = s.role ? s.role + " " + (s.ref || "#" + s.id) : "#" + s.id + (s.title && s.title !== s.folder ? "  " + s.title.slice(0, 22) : "");
+  return mark + "  " + s.folder + "  ·  " + who + "    " + mins(s.since);
+}
+let lastTray = "";
+function updateChrome(waiting, asked, busy, idle, need){
+  if (!live) return;
+  const n = waiting.length + asked.length, b = busy.length;
+  const title = n ? "답 " + n + " · 작업 " + b : "작업 " + b;
+  const menu = [];
+  const section = (label, mark, list) => {
+    if (!list.length) return;
+    if (menu.length) menu.push({type: "separator"});
+    menu.push({label: label + " " + list.length, enabled: false});
+    list.slice(0, 15).forEach(s => {
+      menu.push({label: menuLine(mark, s), click: () => goTo(s)});
+      if (mark === "🟡" && s.question) menu.push({label: "        “" + s.question.slice(0, 46) + (s.question.length > 46 ? "…" : "") + "”", click: () => goTo(s)});
+    });
+  };
+  section("승인 대기", "🟠", waiting); section("질문하고 기다림", "🟡", asked); section("작업 중", "🟢", busy); section("쉬는 중", "⚪", idle);
+  if (!menu.length) menu.push({label: "열린 세션이 없습니다", enabled: false});
+  const key = title + "|" + menu.map(m => m.label || "-").join("|") + "|" + need;
+  if (key !== lastTray){
+    lastTray = key;
+    menu.push({type: "separator"}, {label: "상황판 창 열기  (손댈 프로젝트 " + need + "곳)", click: () => desktop.window.show().catch(() => {})}, {label: "원격까지 새로 확인", click: () => { pollProjects(true); }});
+    desktop.tray?.set({icon: trayIcon(n, b), title, toolTip: "답 대기 " + n + " · 작업 중 " + b + " · 쉬는 중 " + idle.length, menu}).catch(() => {});
+  }
+  desktop.app?.dock?.setBadge(n ? String(n) : "").catch(() => {});
+}
+
+function drawIcon(){
+  const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
+  g.fillStyle = "#12333a"; g.beginPath(); g.roundRect(8, 8, 240, 240, 52); g.fill();
+  [["#f0a06a", 78], ["#73cf95", 128], ["#8aa0aa", 178]].forEach(([col, y]) => {
+    g.fillStyle = col; g.beginPath(); g.arc(70, y, 15, 0, Math.PI * 2); g.fill();
+    g.fillStyle = "#e4eaed"; g.globalAlpha = .85; g.beginPath(); g.roundRect(100, y - 8, y === 128 ? 108 : 84, 16, 8); g.fill(); g.globalAlpha = 1;
+  });
+  return c.toDataURL("image/png");
+}
+
+function start(){
+  live = true; $("sampleTag").hidden = true; sessions = []; projects = []; note("");
+  pollSessions(); pollProjects(false);
+  setInterval(pollSessions, SESS_MS); setInterval(() => pollProjects(false), PROJ_MS);
+  $("refreshBtn").onclick = () => pollProjects(true);
+}
+
+async function boot(){
+  try { $("notifyToggle").checked = localStorage.getItem("notify") !== "off"; pinned = localStorage.getItem("pinned") === "on"; } catch {}
+  $("notifyToggle").onchange = (e) => { try { localStorage.setItem("notify", e.target.checked ? "on" : "off"); } catch {} };
+  $("pinBtn").setAttribute("aria-pressed", String(pinned));
+  $("pinBtn").onclick = () => { pinned = !pinned; $("pinBtn").setAttribute("aria-pressed", String(pinned)); try { localStorage.setItem("pinned", pinned ? "on" : "off"); } catch {} };
+  sessions = SAMPLE.sessions; projects = SAMPLE.projects; $("sampleTag").hidden = false; render();
+  $("refreshBtn").disabled = true;
+
+  desktop = globalThis.claude?.use ? await claude.use("desktop").catch(() => null) : null;
+  if (!desktop?.fs){
+    const state = await desktop?.install?.state().catch(() => "unavailable");
+    if (state === "available" || (state === "installed" && desktop.install.open)){
+      const btn = el("button", "primary", state === "installed" ? "앱 열기" : "앱으로 설치");
+      btn.onclick = () => desktop.install[state === "installed" ? "open" : "request"]().catch(console.error);
+      note("아래는 예시 데이터입니다. 이 컴퓨터의 실제 세션은 설치한 앱에서 보입니다. 앱은 세션 기록과 프로젝트 폴더를 읽기 위해 전체 접근 권한을 한 번 묻습니다.", false, btn);
+    } else {
+      note("아래는 예시 데이터입니다. Claude 데스크톱 앱에서 이 아티팩트의 메뉴 → Install as app 으로 설치하면 실제 세션이 보입니다.");
+    }
+    return;
+  }
+
+  document.body.classList.add("inapp");
+  $("refreshBtn").disabled = false;
+  desktop.app.dock.setIcon(drawIcon()).catch(console.error);
+  const r = await desktop.window.setOptions(WIN).catch((e) => { console.error(e); return null; });
+  if (r?.reloading) return;
+  const perms = await desktop.permissions.state().catch(() => ({}));
+  if (perms["full-access"] === "granted") return start();
+  if (perms["full-access"] === "denied" || perms["full-access"] === "unavailable"){
+    const btn = el("button", null, "권한 설정 열기"); btn.onclick = () => desktop.permissions.manage().then(boot).catch(console.error);
+    return note("전체 접근 권한이 꺼져 있어 세션 기록을 읽을 수 없습니다. 권한 설정에서 켜 주세요.", true, btn);
+  }
+  const btn = el("button", "primary", "시작");
+  btn.onclick = async () => {
+    const res = await desktop.permissions.request().catch(() => ({}));
+    if (res["full-access"] === "granted") start(); else note("전체 접근 권한이 없으면 세션 기록을 읽을 수 없습니다.", true);
+  };
+  note("이 컴퓨터의 세션 기록(~/.claude/sessions)과 등록된 프로젝트 폴더의 git 상태를 읽고, 세션 줄을 누르면 Ghostty 에서 그 터미널을 앞으로 가져옵니다. 파일은 고치지 않습니다. 시작을 누르면 권한을 묻습니다.", false, btn);
+}
+boot();
+</script>
+</body>
+</html>
