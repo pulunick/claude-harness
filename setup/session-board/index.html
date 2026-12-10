@@ -320,7 +320,7 @@ async function pollProjects(full){
 }
 
 // 메뉴 막대: 그림 + 숫자. 누르면 맥 기본 메뉴로 세션 목록이 내려오고(전체 화면에서도 그 자리에서 열린다), 줄을 누르면 그 터미널로 간다.
-// 기본 메뉴는 색·배치를 못 바꾸므로 묶음 제목 줄과 색 동그라미로 구분한다. 내용이 바뀔 때만(시간은 분 단위) 다시 단다.
+// 기본 메뉴는 색·배치를 못 바꾸므로 묶음 제목 줄과 색 동그라미로 구분한다.
 function trayIcon(w, b){
   const c = document.createElement("canvas"); c.width = c.height = 36; const g = c.getContext("2d");
   g.fillStyle = "#000";
@@ -353,7 +353,8 @@ function updateChrome(waiting, asked, busy, idle, need){
   };
   section("승인 대기", "🟠", waiting); section("질문하고 기다림", "🟡", asked); section("작업 중", "🟢", busy); section("쉬는 중", "⚪", idle);
   if (!menu.length) menu.push({label: "열린 세션이 없습니다", enabled: false});
-  const key = title + "|" + menu.map(m => m.label || "-").join("|") + "|" + need;
+  // 메뉴를 다시 달면 열려 있던 메뉴가 닫히거나 누른 것이 먹지 않을 수 있다 → 세션 구성·상태가 바뀔 때와 5분에 한 번만 다시 단다(경과 시간 글자는 그때 갱신)
+  const key = title + "|" + [waiting, asked, busy, idle].map(g => g.map(s => s.id + s.role + s.ref + (s.question || "")).join(",")).join("|") + "|" + need + "|" + Math.floor(Date.now() / 300000);
   if (key !== lastTray){
     lastTray = key;
     menu.push({type: "separator"}, {label: "상황판 창 열기  (손댈 프로젝트 " + need + "곳)", click: () => desktop.window.show().catch(() => {})}, {label: "원격까지 새로 확인", click: () => { pollProjects(true); }});
