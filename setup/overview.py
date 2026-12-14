@@ -152,8 +152,10 @@ def open_sessions():
 
 
 def label(s):
-    """상태줄과 같은 표기: 역할이 있으면 "[검수] 4c067a", 없으면 "자동 제목 #id"."""
-    return f"[{s['role']}] {s['ref'] or '#' + s['id']}" if s["role"] else f"{s['title'] or '(이름 없음)'} #{s['id']}"
+    """역할이 있으면 "[검수] 4c067a 세션 이름", 없으면 "세션 이름 #id". 이름은 세션끼리 메시지를 보낼 때의 주소라 늘 붙인다."""
+    if s["role"]:
+        return f"[{s['role']}] {s['ref'] or '#' + s['id']}" + (f" {s['title']}" if s["title"] else "")
+    return f"{s['title'] or '(이름 없음)'} #{s['id']}"
 
 
 def look(root, fast):

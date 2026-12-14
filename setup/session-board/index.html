@@ -179,7 +179,7 @@ const FOCUS_CMD = "osascript " + FOCUS.split("\n").map(l => "-e " + shq(l)).join
 
 const SAMPLE = {
   sessions: [
-    {id:"9682", ref:"4c067a", role:"검수", title:"", folder:"shop-app", status:"waiting", waiting_for:"permission prompt", since:Date.now()-95000},
+    {id:"9682", ref:"4c067a", role:"검수", title:"결제 화면 검수", folder:"shop-app", status:"waiting", waiting_for:"permission prompt", since:Date.now()-95000},
     {id:"15a6", ref:"", role:"", title:"세션 역할 설정 규칙", folder:"blog", status:"busy", waiting_for:"", since:Date.now()-30000},
     {id:"61c8", ref:"b8b26d", role:"일반", title:"", folder:"harness", status:"busy", waiting_for:"", since:Date.now()-400000},
     {id:"a105", ref:"ac6224", role:"코딩", title:"", folder:"shop-app", status:"idle", waiting_for:"", question:"이대로 커밋하고 끝낼까요?", since:Date.now()-1500000},
@@ -226,8 +226,10 @@ function sessRow(s){
   const row = el("button", "row" + (s.status !== "waiting" && s.status !== "busy" && Date.now() - s.since > OLD_MS ? " old" : ""));
   row.type = "button"; row.title = (s.title ? s.title + " — " : "") + "눌러서 이 세션의 터미널로 가기";
   const who = el("span", "who");
+  // 세션 이름은 역할이 있어도 보인다 — 세션끼리 메시지를 보낼 때 쓰는 주소가 이 이름이다
   if (s.role) who.append(el("span", "role", s.role), el("span", "ref", s.ref || "#" + s.id));
-  else { who.append(el("span", "ref", "#" + s.id)); if (s.title && s.title !== s.folder) who.append(el("span", "ttl", s.title)); }
+  else who.append(el("span", "ref", "#" + s.id));
+  if (s.title && s.title !== s.folder) who.append(el("span", "ttl", s.title));
   if (s.kind === "bg") who.append(el("span", "role", "백그라운드"));
   row.append(el("span", "dot"), el("span", "proj-name", s.folder), who, el("span", "time", s.status === "waiting" ? waitText(s) + " " + ago(s.since) : ago(s.since)));
   if (s.question && s.status !== "waiting" && s.status !== "busy") row.append(el("span", "q", s.question));
@@ -339,7 +341,7 @@ function trayIcon(w, b){
 }
 function mins(ms){ const m = Math.round((Date.now() - ms) / 60000); return m < 1 ? "방금" : m < 60 ? m + "분" : m < 1440 ? Math.round(m / 60) + "시간" : Math.round(m / 1440) + "일"; }
 function menuLine(mark, s){
-  const who = s.role ? s.role + " " + (s.ref || "#" + s.id) : "#" + s.id + (s.title && s.title !== s.folder ? "  " + s.title.slice(0, 22) : "");
+  const who = (s.role ? s.role + " " + (s.ref || "#" + s.id) : "#" + s.id) + (s.title && s.title !== s.folder ? "  " + s.title.slice(0, 22) : "");
   return mark + "  " + s.folder + "  ·  " + who + "    " + mins(s.since);
 }
 let lastTray = "";
