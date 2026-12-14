@@ -56,6 +56,18 @@ python3 <하네스 홈>/setup/sync.py init <폴더> --profile solo --with craft[
 - **서로 넘기기**: `/issue` — 막힌 것·결정·부탁을 GitHub 이슈로 상대 담당 지정. PR은 선택
 - 윈도우 상대방용 **부트스트랩 프롬프트**: Git·Claude Code만 사람이 깔고 나머지는 Claude가 셋업
 
+## 남의 하네스가 깔린 폴더에 개인 규칙만 얹기 (덧씌우기)
+
+회사·팀이 관리하는 하네스 폴더(`.claude/`가 다른 저장소로 가는 심링크이거나 `CLAUDE.md`가 다른 곳으로 전파되는 폴더)에서는 **`init.py`·`sync.py init`(`--bare` 포함)·`link_memory.py`·`install-craft`를 돌리지 않는다** — 전부 `.claude/`·`CLAUDE.md`에 쓰거나 메모리 링크를 다시 걸어서 그쪽 하네스에 섞인다. `~/.claude/harness-projects.txt`에도 등록하지 않는다(`sync.py --all`이 쓰려 든다). 대신 폴더 밖이거나 그쪽이 집어 가지 않는 자리 셋만 쓴다(2026-12-14 실제 적용·확인).
+
+| 얹을 것 | 자리 | 비고 |
+|---|---|---|
+| 개인 규칙(협업 스타일, 크래프트 절, 그 폴더의 금지 사항) | 폴더 루트의 `CLAUDE.local.md` 한 장 | 첫 줄에 "그쪽 규칙과 충돌하면 그쪽이 우선, 여기 내용을 `CLAUDE.md`·`.claude`로 옮기지 않는다". 그쪽 동기화 스크립트가 이 파일을 집지 않는지 먼저 확인 |
+| MCP(크래프트 등) | `claude mcp add --scope local <이름> -- <cli> mcp --automation-read-root <작업 폴더> --automation-write-root <작업 폴더>` | `~/.claude.json`에만 저장된다. 폴더의 `.mcp.json`은 쓰지 않는다(승인 상태가 `.claude/settings.local.json`에 남을 수 있다). 루트는 개인 작업 폴더 하나만, 루트 제한이 없는 filmcraft는 빼고, 작업 폴더는 미리 만든다 |
+| 스킬·도구 | 전역 `~/.claude/skills/`, 하네스 도구는 복사하지 않고 `python3 "$(cat ~/.claude/harness-home)/tools/harness/shot.py" …`처럼 경로로 호출 | `/start`·`/wrap`·훅·BRAIN/STATE는 얹지 않는다(그쪽 절차와 겹친다) |
+
+확인: 그 폴더에서 **세션을 새로 열고** `/context all` → "Memory files"에 `CLAUDE.local.md`, MCP 도구 목록에 등록한 서버가 보이면 된다(`/memory`는 파일을 열 뿐이라 로드 여부를 알려 주지 않는다).
+
 ## team 프로젝트 시작 (3단계)
 
 ```bash
