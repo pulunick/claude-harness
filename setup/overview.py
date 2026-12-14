@@ -107,7 +107,7 @@ def open_sessions():
     status: busy(작업 중) · waiting(사용자 답·승인 대기, waiting_for 에 이유) · idle(쉬는 중).
     쉬는 세션이 질문으로 끝났으면 question 에 그 줄을 담는다(대화 기록은 마지막 답만 본다)."""
     import os
-    out = []
+    recs = []
     for f in (Path.home() / ".claude" / "sessions").glob("*.json"):
         try:
             d = json.loads(f.read_text(encoding="utf-8"))
@@ -117,6 +117,21 @@ def open_sessions():
                 pass
             except Exception:
                 continue
+            recs.append(d)
+        except Exception:
+            continue
+    # 터미널 세션이 대화를 백그라운드 작업으로 넘겨 두면(parkedJobId) 대화는 그 bg 작업에서 이어지고
+    # 화면은 원래 터미널에 붙어 있다 → bg 작업을 그 터미널 것으로 보고, 멈춰 있는 터미널 쪽 기록은 뺀다
+    jobs = {d.get("jobId") for d in recs if d.get("kind") == "bg" and d.get("jobId")}
+    hosts = {d["parkedJobId"]: d for d in recs if d.get("parkedJobId") in jobs}
+    out = []
+    for d in recs:
+        try:
+            if d.get("parkedJobId") in jobs or d.get("spare"):  # spare: 미리 띄워 둔 예비 프로세스(대화 없음)
+                continue
+            host = hosts.get(d.get("jobId")) if d.get("kind") == "bg" else None
+            if host:
+                d = {**d, "cwd": host.get("cwd") or d["cwd"], "kind": host.get("kind") or "interactive"}
             sid = d.get("sessionId", "")
             role = ref = ""
             try:
