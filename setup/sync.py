@@ -168,11 +168,7 @@ def init(root, profile, with_mods, title, desc, bare=False):
     if profile == "team" and not (root / ".claude" / "commands" / "start.md").exists():
         print(f"team 프로필의 새 프로젝트는 `gh repo create --template {M.harness_url().replace('https://github.com/', '')}` 후 `setup/init.py` 로 만든다. "
               "여기서는 기존 team 저장소에 manifest 만 입힌다.")
-    for mod in mods:
-        # 이미 켜 둔 모듈의 enable 은 다시 돌리지 않는다 — 기존 프로젝트에 모듈을 더할 때 settings·.gitignore 를 건드리지 않게
-        if bare or mod in ("core", "team") or mod in had:
-            continue
-        notes += M.enable(mod, root, profile, mods)
+    # 프로필 뼈대가 모듈 enable 보다 먼저다 — enable 이 CLAUDE.md 에 절을 붙이며 파일을 만들면 뼈대가 '이미 있음'으로 건너뛴다(빈 새 폴더에서 프로필 본문이 빠짐, 2026-12-17 deckroom)
     if profile == "solo":
         import datetime
         made = M.install_profile(root, "solo", {"PROJECT_TITLE": title or root.name, "DESCRIPTION": desc or "",
@@ -183,6 +179,11 @@ def init(root, profile, with_mods, title, desc, bare=False):
         notes += [f"만듦: {f}" for f in made]
     else:
         M.merge_settings(root, {"hooks": {"SessionStart": [{"hooks": [{"type": "command", "command": M.CHECK_HOOK}]}]}})
+    for mod in mods:
+        # 이미 켜 둔 모듈의 enable 은 다시 돌리지 않는다 — 기존 프로젝트에 모듈을 더할 때 settings·.gitignore 를 건드리지 않게
+        if bare or mod in ("core", "team") or mod in had:
+            continue
+        notes += M.enable(mod, root, profile, mods)
     M.write_manifest(root, profile, mods, existing["commit"] if existing and existing.get("commit") else "")
     M.register(root)
     print(f"{root.name}: 프로필 {profile}, 모듈 {','.join(mods)} — 등록됨 ({M.REGISTRY})")
