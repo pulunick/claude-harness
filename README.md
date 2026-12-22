@@ -38,7 +38,7 @@ cd ~/work/my-app && claude        # 세션에서 BRAIN/STATE 를 채워 가며 �
 python3 setup/sync.py --list                     # 등록된 프로젝트와 기준 커밋
 python3 setup/sync.py --all [--dry-run]          # 전부 갱신
 python3 setup/sync.py <프로젝트> [--force]        # 하나만
-python3 setup/sync.py --check <프로젝트>          # 훅용 한 줄 (뒤처졌을 때만)
+python3 setup/sync.py --check <프로젝트>          # 훅용 (뒤처졌거나, 기준 커밋을 모르거나, STATE.md 가 2만 자를 넘을 때만 한 줄씩)
 ```
 
 ## solo 프로젝트 시작 (한 줄)
@@ -117,4 +117,4 @@ claude      # → /start
 
 ## 이 템플릿 자체를 고칠 때
 
-하네스를 쓰는 프로젝트에서 개선한 것(훅 수정, 커맨드 문구)은 여기로 되가져온다 — 공용 파일은 프로젝트에서 고치면 다음 sync 때 충돌로 잡히니, 처음부터 여기서 고쳐 커밋하고 `sync.py --all`. 프로젝트 고유값(이름·저장소 경로)은 넣지 않는다 — `grep -rn '{{' .`로 자리표시자가 남아 있는 게 정상인 저장소다. `sync.py`는 커밋 안 된 변경이 있으면 멈춘다(기준 커밋과 복사본이 어긋나지 않게).
+하네스를 쓰는 프로젝트에서 개선한 것(훅 수정, 커맨드 문구)은 여기로 되가져온다 — 공용 파일은 프로젝트에서 고치면 다음 sync 때 충돌로 잡히니, 처음부터 여기서 고쳐 커밋하고 `sync.py --all`. 프로젝트 고유값(이름·저장소 경로)은 넣지 않는다 — `grep -rn '{{' .`로 자리표시자가 남아 있는 게 정상인 저장소다. `sync.py`는 커밋 안 된 변경이 있으면 멈춘다(기준 커밋과 복사본이 어긋나지 않게). `sync.py`·`modules.py`를 고쳤으면 `python3 setup/test_sync.py`, `pre_gate.py`를 고쳤으면 `python3 tools/harness/test_pre_gate.py`로 확인한다(둘 다 실제 프로젝트를 건드리지 않는다).

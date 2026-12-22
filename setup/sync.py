@@ -9,13 +9,18 @@
         기존 프로젝트에 모듈 더하기도 init 이다: `init <프로젝트> --with supabase` (--profile 생략 = manifest 그대로, 켠 모듈의 enable 만 돈다).
     python3 setup/sync.py <프로젝트> [--dry-run] [--force]       공용 파일 갱신 (3-way: 프로젝트가 손댄 파일은 충돌로 보고만)
     python3 setup/sync.py --all [--dry-run]                      등록된 프로젝트 전부
-    python3 setup/sync.py --check <프로젝트>                      SessionStart 훅용 한 줄 — 뒤처졌을 때만 출력, 아니면 침묵
+    python3 setup/sync.py --check <프로젝트>                      SessionStart 훅용 — 뒤처졌거나, 기준 커밋을 모르거나, STATE 가 너무 클 때만 한 줄씩
     python3 setup/sync.py --list                                 등록된 프로젝트와 상태
 
 규칙: 하네스에 커밋 안 된 변경이 있으면 sync 는 멈춘다(manifest 의 commit 이 실제 복사본과 어긋나지 않게).
       manifest 의 commit 은 "그 프로젝트가 받는 경로가 마지막으로 바뀐 시점" 이다 — 하네스 HEAD 보다 뒤여도 받을 것이 없으면 정상.
+고친 뒤에는 `python3 setup/test_sync.py`.
 """
 import argparse
+import json
+import os
+import select
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -65,6 +70,9 @@ def sync_project(root, dry=False, force=False, quiet=False, fresh=()):
         return 1
     profile, mods, base_commit = m["profile"], m["modules"], m.get("commit") or ""
     cur = head()
+    cfg = root / ".claude" / "settings.json"
+    if cfg.exists():
+        json.loads(cfg.read_text(encoding="utf-8"))  # 깨졌으면 여기서 멈춘다 — 파일을 반쯤 바꾼 뒤에 실패하지 않게
     added, updated, conflicts, same = [], [], [], 0
     for src, dst in M.all_files(mods, profile):
         s_path = M.HARNESS / src
@@ -130,26 +138,75 @@ def sync_project(root, dry=False, force=False, quiet=False, fresh=()):
     return 2 if conflicts else 0
 
 
-def check(root):
-    """훅용: 뒤처졌을 때만 한 줄. 어떤 오류도 삼킨다."""
+# STATE 는 "지금"만 담는다 — 넘으면 알리기만 한다(막지 않음). 한 번에 다 읽히는 크기로 잡았다 (2026-12-22)
+STATE_MAX, LINE_MAX = 20000, 1500
+
+
+def check_base(root):
+    """템플릿보다 뒤처졌거나, 뒤처졌는지 알 수 없으면 한 줄."""
+    m = M.read_manifest(root)
+    if not m:
+        return None
+    fix = f"python3 {shlex.quote(str(M.HARNESS / 'setup/sync.py'))} {shlex.quote(str(root))}"
+    base, cur = m.get("commit") or "", head()
+    if not cur:
+        return f"[하네스] 템플릿의 git 기록을 못 읽어 뒤처졌는지 알 수 없음 ({M.HARNESS})"
+    if cur == base:
+        return None
+    # 기준을 모르는 것은 "최신"이 아니다 — 침묵하면 갱신을 못 받는 채로 남는다
+    if not base or git("cat-file", "-e", base + "^{commit}")[0] != 0:
+        why = (f"템플릿에서 못 찾음({base[:7]}) — 템플릿이 옛것이면 거기서 git pull 먼저" if base
+               else "모름(비어 있음) — 충돌이 나오면 정리해야 풀린다")
+        return f"[하네스] 기준 커밋을 {why} → {fix}"
+    paths = [src for src, _ in M.all_files(m["modules"], m["profile"])] + M.snippets_of(m["modules"])
+    rc, out = git("rev-list", "--count", f"{base}..{cur}", "--", *paths)
+    if rc != 0:
+        return f"[하네스] 템플릿과 비교하지 못함(git rev-list 실패) → {fix}"
+    n = int(out.decode().strip() or 0)
+    if not n:
+        return None
+    rc, names = git("diff", "--name-only", base, cur, "--", *paths)
+    files = [l for l in names.decode().splitlines() if l.strip()]
+    if rc == 0 and not files:  # 고쳤다가 되돌린 커밋 — 받을 것이 없는데 알리면 sync 를 해도 안 꺼진다
+        return None
+    return (f"[하네스] 템플릿보다 {n}커밋 뒤 ({len(files)}파일: {', '.join(Path(f).name for f in files[:4])}"
+            f"{' …' if len(files) > 4 else ''}) → {fix}")
+
+
+def hook_source():
+    """SessionStart 훅이 stdin 으로 주는 JSON 의 source(startup·resume·clear·compact). 손으로 돌리거나 못 읽으면 ""."""
     try:
-        root = Path(root).resolve()
-        m = M.read_manifest(root)
-        if not m or not m.get("commit"):
-            return
-        cur = head()
-        if not cur or cur == m["commit"]:
-            return
-        paths = [src for src, _ in M.all_files(m["modules"], m["profile"])] + M.snippets_of(m["modules"])
-        rc, out = git("rev-list", "--count", f"{m['commit']}..{cur}", "--", *paths)
-        n = int(out.decode().strip() or 0) if rc == 0 else 0
-        if n:
-            rc, names = git("diff", "--name-only", m["commit"], cur, "--", *paths)
-            files = [l for l in names.decode().splitlines() if l.strip()]
-            print(f"[하네스] 템플릿보다 {n}커밋 뒤 ({len(files)}파일: {', '.join(Path(f).name for f in files[:4])}"
-                  f"{' …' if len(files) > 4 else ''}) → python3 {M.HARNESS}/setup/sync.py {root}")
-    except Exception:
-        return
+        if sys.stdin.isatty() or not select.select([sys.stdin], [], [], 0.2)[0]:
+            return ""
+        return json.loads(os.read(sys.stdin.fileno(), 1 << 16).decode("utf-8", "replace")).get("source") or ""
+    except Exception:  # 윈도우의 select 는 파이프를 못 본다 → 모름으로 두고 알린다
+        return ""
+
+
+def check_state(root):
+    """STATE.md 가 너무 크거나 한 줄이 너무 길면 한 줄. 압축 뒤에 도는 훅에서는 되풀이하지 않는다."""
+    p = root / ".claude" / "STATE.md"
+    if not (root / M.MANIFEST).exists() or not p.exists():
+        return None
+    text = p.read_text(encoding="utf-8", errors="replace")
+    long_lines = sum(len(l) > LINE_MAX for l in text.splitlines())
+    what = ([f"{len(text):,}자(기준 {STATE_MAX:,}자)"] if len(text) > STATE_MAX else []) + \
+           ([f"{LINE_MAX:,}자 넘는 줄 {long_lines}개"] if long_lines else [])
+    if not what or hook_source() == "compact":
+        return None
+    return f"[하네스] STATE.md 가 큼: {' · '.join(what)} — 한 번에 다 안 읽힐 수 있다. 다음 /checkpoint 때 끝난 항목부터 docs/log/ 로 옮긴다(지금 따로 정리하지 않아도 됨)"
+
+
+def check(root):
+    """훅용: 알릴 것이 있을 때만 한 줄씩. 점검이 실패해도 세션은 막지 않되(종료코드 0) 실패했다고 적는다."""
+    root = Path(root).resolve()
+    for fn in (check_base, check_state):
+        try:
+            line = fn(root)
+        except Exception as e:
+            line = f"[하네스] 점검 실패({fn.__name__}) — {type(e).__name__}: {e}"
+        if line:
+            print(line)
 
 
 def init(root, profile, with_mods, title, desc, bare=False):
@@ -232,9 +289,20 @@ def main():
     if not targets:
         ap.print_help()
         return 1
-    rc = 0
+    rc, failed = 0, []
     for t in targets:
-        rc = max(rc, sync_project(t, dry=a.dry_run, force=a.force, quiet=a.all))
+        try:
+            rc = max(rc, sync_project(t, dry=a.dry_run, force=a.force, quiet=a.all))
+        except Exception as e:
+            if not a.all:
+                raise
+            # 한 곳이 깨져도 나머지는 받는다. 대신 끝에 이름을 모아 적고 실패로 끝낸다
+            failed.append(Path(t).name)
+            print(f"{t}: ✗ 실패, 건너뜀 — {type(e).__name__}: {e}" +
+                  (" (.claude/harness.json 이나 settings.json 이 깨졌는지 볼 것)" if isinstance(e, json.JSONDecodeError) else ""))
+    if failed:
+        print(f"== 실패 {len(failed)}곳: {', '.join(failed)} ==")
+        rc = max(rc, 3)
     return rc
 
 
