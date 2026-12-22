@@ -10,6 +10,7 @@ stdin 으로 훅 JSON({"tool_input":{"command": ...}})을 받는다. 막을 땐 
 규칙을 고치면 `python3 tools/harness/test_pre_gate.py` 로 확인한다.
 """
 import json
+import posixpath
 import re
 import sys
 
@@ -19,8 +20,10 @@ WRAPPERS = {"command", "exec", "sudo", "env", "time", "noglob", "nohup", "builti
             "{", "then", "do", "else", "elif", "if", "while", "until", "!"}
 SHELLS = {"sh", "bash", "zsh", "dash"}
 GLOBAL_VALUED = {"-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env", "--super-prefix"}
-# 작업 트리 전체를 가리키는 경로 지정
-WHOLE = {".", "*", ":", "./*", "**", ":/*", ":(top)", "./."}
+# 작업 트리 전체(또는 상위 폴더 전체)를 가리키는 경로 지정 — `.` `..` `*` `:/` `./**` `*.*` 처럼 이름이 하나도 없는 꼴
+WHOLE = re.compile(r":?[*./]+|:")
+# 경로 없이 쓴 것과 같은 토큰 — 변수 하나뿐(비어 있으면 셸이 지운다, $PWD 면 전체다)이거나 zsh 의 닫는 중괄호
+NO_PATH = re.compile(r"\$\{?\w+\}?|\}")
 
 # 하위 명령별: (값을 받는 짧은 옵션, 값이 붙어서만 오는 짧은 옵션, 값을 받는 긴 옵션)
 SPEC = {
@@ -41,18 +44,22 @@ def lex(cmd):
     """명령 문자열 → 조각 목록. 조각 = [(글자, 불투명)] — 불투명은 공백이 든 따옴표 문자열(메시지·본문)이라 옵션으로 보지 않는다."""
     cmd = HEREDOC.sub(lambda m: m.group(1), cmd)  # heredoc 본문만 비운다. 같은 줄의 뒤 명령(`<<EOF | git push -f`)은 남긴다
     segs, seg, cur, quoted = [], [], None, False
+    redir = False  # 바로 앞이 리디렉션이면 다음 토큰은 그 대상이라 버린다(인자가 아니다)
     i, n = 0, len(cmd)
 
     def end_tok():
-        nonlocal cur, quoted
+        nonlocal cur, quoted, redir
         if cur is not None:
             text = "".join(cur)
-            seg.append((text, quoted and bool(re.search(r"\s", text))))
+            if not redir:
+                seg.append((text, quoted and bool(re.search(r"\s", text))))
+            redir = False
         cur, quoted = None, False
 
     def end_seg():
-        nonlocal seg
+        nonlocal seg, redir
         end_tok()
+        redir = False
         if seg:
             segs.append(seg)
         seg = []
@@ -85,6 +92,16 @@ def lex(cmd):
         if c == "#" and cur is None:
             while i < n and cmd[i] != "\n":
                 i += 1
+            continue
+        if c in "<>":
+            if cur is not None and not quoted and "".join(cur).isdigit():
+                cur = None  # `2>` 의 2 는 인자가 아니라 파일 번호
+            end_tok()
+            while i < n and cmd[i] in "<>":
+                i += 1
+            if i < n and cmd[i] in "&|":  # `>&1` `>|파일`
+                i += 1
+            redir = True
             continue
         if c in " \t":
             end_tok()
@@ -132,7 +149,17 @@ def parse(args, valued_short="", attached_short="", valued_long=()):
 
 
 def whole_tree(pos):
-    return any((p.rstrip("/") or "/") in WHOLE for p in pos)
+    """경로 지정이 작업 트리 전체를 가리키는가. 제외 지정(`:!x`·`:^x`·`:/!x`)만 있으면 git 은 나머지 전부로 본다."""
+    kept = 0
+    for p in pos:
+        m = re.match(r"^:\(([^)]*)\)(.*)$", p, re.S)
+        magic, path = (m.group(1), m.group(2)) if m else ("", p)
+        if "exclude" in magic or re.match(r":/*[!^]", p):
+            continue
+        kept += 1
+        if WHOLE.fullmatch(posixpath.normpath(path)):  # 빈 경로(`:(top)`)와 `docs/..` 는 normpath 가 `.` 로 만든다
+            return True
+    return bool(pos) and not kept
 
 
 def check_git(args):
@@ -180,8 +207,9 @@ def check_git(args):
         if "a" in shorts or "--all" in longs:
             return "commit -a 금지 — 추적 파일 전부가 스테이징된다. git add <파일> 후 commit"
     elif sub == "add":
-        if not (dry or "n" in shorts) and (shorts & {"A", "u"} or longs & {"--all", "--update", "--no-ignore-removal"}
-                                           or whole_tree(pos)):
+        # 경로를 준 `add -A <경로>` 는 `add <경로>` 와 같은 일을 한다(Git 2.0+) — 경로 없이 쓸 때만 전체 스테이징이다
+        everything = shorts & {"A", "u"} or longs & {"--all", "--update", "--no-ignore-removal"}
+        if not (dry or "n" in shorts) and (whole_tree(pos) or (everything and all(NO_PATH.fullmatch(p) for p in pos))):
             return "자동 스테이징 금지 — 파일을 명시 나열한다(다른 세션의 미커밋 파일이 섞인다)"
     elif sub == "rebase":
         if "i" in shorts or "--interactive" in longs:

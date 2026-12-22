@@ -32,6 +32,15 @@ BLOCK = [
     # 자동 스테이징
     "git add -A", "git add --all", "git add .", "git add ./", "git add *", "git add -- .", "git add src .", "git add -v -A",
     "git add -u", "git add :/", "git ls-files -m | xargs git add -A",
+    # 경로를 준 -A 는 통과시키되(ALLOW), 전체를 가리키는 꼴은 그대로 막는다 (2026-12-22)
+    "git add -A .", "git add -A -- .", "git add -A src .", "git add -A ..", "git add -A ../", "git add -A ../..", "git add -A ./",
+    "git add -A ':!secret.txt'", "git add -A -- ':(exclude)secret.txt'", "git add -A . ':!secret.txt'", "git add ':^x'",
+    "git add -A ':(top)'", "git add -A ':(glob)**'", "git -C sub add -A", "git add -A && git commit -m x", "git add -u .",
+    "git add -A ':/!x'", "git restore ':/^x'", "git add -A docs/..", "git add -A ./**", "git add -A '*.*'", "git add -A ':/**'",
+    # 리디렉션·변수·중괄호는 경로가 아니다
+    "git add -A 2>/dev/null", "git add -A 2>&1 | tail -5", "git add -A > /dev/null", "git add -A>/dev/null", "git add -A &>/dev/null",
+    "git add -A 2>&-", "git add -A < /dev/null", "git push 2>&1 --force", "git ls-files -m | xargs git add -A 2>/dev/null",
+    "git add -A $FILES", "git add -A ${FILES}", 'git add -A "$PWD"', "git add -u $CLAUDE_PROJECT_DIR", "{ git add -A }",
     "git commit -a", "git commit -am x", 'git commit -m "x" -a', "git commit --all -m x", "git commit --amend -a",
     # 대화형·되돌리기
     "git rebase -i HEAD~3", "git rebase --interactive main",
@@ -49,6 +58,11 @@ ALLOW = [
     "git commit -F - <<'MSG'\n하네스: reset --hard 설명\n\ngit add -A 금지\nMSG\ngit push origin main",
     'git commit -m "$(cat <<\'EOF\'\n하네스: git push --force 를 막는다\n\ngit add . 금지\nEOF\n)"',
     "git add .gitignore .claude/STATE.md", "git add a.py && rm -f b.tmp", "git add 'src/*.py'", "git add -A --dry-run",
+    "git add -A docs/log", "git add -A -- src/a.py src/b.py", "git add src/old.py -A", "git add -u src/a.py", "git add --all 'docs/새 문서.md'",
+    "git add -A .claude/STATE.md docs/ ':!docs/draft.md'", "git add ../other/a.md", "git add ':(top)docs/a.md'",
+    "git add -A docs 2>/dev/null", "git add -A docs >/dev/null 2>&1 && git status", 'git add -A -- "${F[@]}"', "git add -A $B/a.kt $B/b.kt",
+    "git push origin main -q>/dev/null", "git push origin main 2>&1 | tail -3", "git commit -m 'a > b' 2>&1", "git checkout -- docs ':!docs/x.md'",
+    "git log -5 > /tmp/log.txt", "git diff <(git show HEAD:a) a", "git checkout $BRANCH",
     "git add -n .", "git reset HEAD~1", "git reset --soft HEAD~1", "git reset a.txt",
     "git clean -n -d", "git clean -nfd", "git branch -d merged", "git branch -u origin/main",
     "git checkout main", "git checkout -b new", "git checkout -- a.txt", "git checkout HEAD~1 -- docs/a.md", "git checkout -",
