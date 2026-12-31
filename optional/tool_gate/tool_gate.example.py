@@ -1,5 +1,5 @@
 """도구 호출 검사 훅 견본 — 같은 실수가 메모·규칙이 있는데도 다시 나올 때, 메모를 더 쓰지 말고 이걸로 막는다.
-원본: pb-ai-video tools/harness/gen_gate.py (2026-12-09, 영상 이어 만들기에 인물 기준 사진을 빠뜨린 일).
+원본: 영상 생성 프로젝트의 gen_gate.py (2026-12-09, 영상 이어 만들기에 인물 기준 사진을 빠뜨린 일).
 
 쓰는 법: tools/harness/<이름>_gate.py 로 복사 → 아래 '고칠 곳' 세 군데 → settings.json 에 PreToolUse 훅 등록(README).
 PreToolUse 훅: stdin = {"tool_name", "tool_input", ...} · 막을 때 exit 2 + 이유(stderr, Claude 가 읽고 고쳐서 다시 부른다)

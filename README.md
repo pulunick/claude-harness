@@ -58,7 +58,7 @@ python3 <하네스 홈>/setup/sync.py init <폴더> --profile solo --with craft[
 
 ## 남의 하네스가 깔린 폴더에 개인 규칙만 얹기 (덧씌우기)
 
-회사·팀이 관리하는 하네스 폴더(`.claude/`가 다른 저장소로 가는 심링크이거나 `CLAUDE.md`가 다른 곳으로 전파되는 폴더)에서는 **`init.py`·`sync.py init`(`--bare` 포함)·`link_memory.py`·`install-craft`를 돌리지 않는다** — 전부 `.claude/`·`CLAUDE.md`에 쓰거나 메모리 링크를 다시 걸어서 그쪽 하네스에 섞인다. `~/.claude/harness-projects.txt`에도 등록하지 않는다(`sync.py --all`이 쓰려 든다). 대신 폴더 밖이거나 그쪽이 집어 가지 않는 자리 셋만 쓴다(2026-12-14 실제 적용·확인).
+다른 사람이나 팀이 관리하는 하네스 폴더(`.claude/`가 다른 저장소로 가는 심링크이거나 `CLAUDE.md`가 다른 곳으로 전파되는 폴더)에서는 **`init.py`·`sync.py init`(`--bare` 포함)·`link_memory.py`·`install-craft`를 돌리지 않는다** — 전부 `.claude/`·`CLAUDE.md`에 쓰거나 메모리 링크를 다시 걸어서 그쪽 하네스에 섞인다. `~/.claude/harness-projects.txt`에도 등록하지 않는다(`sync.py --all`이 쓰려 든다). 대신 폴더 밖이거나 그쪽이 집어 가지 않는 자리 셋만 쓴다.
 
 | 얹을 것 | 자리 | 비고 |
 |---|---|---|
@@ -106,7 +106,7 @@ claude      # → /start
 | `optional/post/` | **선택 모듈(작성자 환경)** — SNS 게시물 채널 뼈대(글 + 15~30초 세로 영상, 어디에 두든 혼자 섬): `docs/01_게시물/<날짜_슬러그>/post.md` 틀·세로·자막 기본·`tools/craft.sh`. film과 택1 |
 | `optional/phone/` | **선택 모듈** — Android 실기기 QA(phone-harness 0.3.3 + adb): `tools/phone/` 헬퍼(preflight·see·tap·shot·type_ko, 누르지 않는 목록 거부)·`docs/phone-qa.md`·CLAUDE '실기기 QA' 절. 기기·앱은 `phone.json`, 앱 고유 명령은 `app.py`(프로젝트 소유). usroom에서 옮김(2026-11-11) |
 | `optional/style/` | **선택 모듈** — 화면과 글에서 AI 티를 줄이는 규칙 세 장(`docs/style/` 디자인 규칙·한국어 문구 규칙·검증 체크리스트, 프로젝트 소유 사본)과 CLAUDE '화면·문구 규칙' 절. 근거와 한계는 `optional/style/README.md` |
-| `optional/tool_gate/` | **견본(모듈 아님, 전파 안 함)** — 도구 호출 입력을 검사하는 PreToolUse 훅 뼈대·settings 예시·붙이는 법. 메모가 있는데도 같은 실수가 다시 나올 때 프로젝트가 복사해 쓴다(pb-ai-video `gen_gate.py`, 2026-12-09) |
+| `optional/tool_gate/` | **견본(모듈 아님, 전파 안 함)** — 도구 호출 입력을 검사하는 PreToolUse 훅 뼈대·settings 예시·붙이는 법. 메모가 있는데도 같은 실수가 다시 나올 때 프로젝트가 복사해 쓴다(영상 생성 프로젝트의 `gen_gate.py`에서 옮김, 2026-12-09) |
 | `optional/supabase/` | **선택 모듈** — 운영 Supabase DB: `tools/ops/read.sh`(`set transaction read only` + 트랜잭션 제어·주석 거부, 이름 쿼리는 프로젝트 소유 `tools/ops/queries/`)·`docs/supabase-ops.md`(변경 절차·승인 문구 화이트리스트·마이그레이션·함정)·CLAUDE '운영 DB' 절·settings allow/ask. usroom 12-08 결정에서 옮김 |
 
 ## 전제
